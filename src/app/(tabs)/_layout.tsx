@@ -1,9 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import type { ColorValue } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, type ColorValue } from 'react-native';
 
 import { ScreenError } from '@/components/ScreenError';
+import { pop, useAnimated, useReduceMotion } from '@/lib/motion';
 import { useCart } from '@/state/cart';
 import { colors, fonts } from '@/theme/tokens';
 
@@ -13,6 +15,23 @@ const icon = (name: IconName) =>
   function TabIcon({ color }: { color: ColorValue }) {
     return <Feather name={name} size={21} color={color as string} />;
   };
+
+/** The basket's bag: it bounces when something goes in. */
+function BasketIcon({ color }: { color: ColorValue }) {
+  const { count } = useCart();
+  const scale = useAnimated(1);
+  const still = useReduceMotion();
+  const was = useRef(count);
+  useEffect(() => {
+    if (count > was.current && !still) pop(scale, 1.25);
+    was.current = count;
+  }, [count, still, scale]);
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Feather name="shopping-bag" size={21} color={color as string} />
+    </Animated.View>
+  );
+}
 
 /** Shown in place of a tab that failed. */
 export function ErrorBoundary(props: ErrorBoundaryProps) {
@@ -38,7 +57,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: icon('search') }} />
       <Tabs.Screen
         name="basket"
-        options={{ title: 'Basket', tabBarIcon: icon('shopping-bag'), tabBarBadge: count ? (count > 99 ? '99+' : count) : undefined }}
+        options={{ title: 'Basket', tabBarIcon: BasketIcon, tabBarBadge: count ? (count > 99 ? '99+' : count) : undefined }}
       />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('user') }} />
     </Tabs>

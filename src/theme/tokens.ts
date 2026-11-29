@@ -34,6 +34,10 @@ export const colors = {
   cardLine: '#e8e2d8',
   fieldLine: '#c7b8a0',
   scrim: 'rgba(42,42,42,0.45)',
+  /** The grab-handle at the top of a sheet. */
+  grabber: '#d8d0c2',
+  /** Behind a saved heart. */
+  heartPaper: '#fdeeee',
 } as const;
 
 export const radius = { xs: 4, sm: 6, md: 10, lg: 14, xl: 18, pill: 999 } as const;

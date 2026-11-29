@@ -8,6 +8,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ErrorState, Loading } from '@/components/States';
+import { Tappable } from '@/components/Tappable';
 import { Text } from '@/components/Text';
 import { getSections, type Section } from '@/shopify/sections';
 import { imageUrl } from '@/shopify/storefront';
@@ -45,14 +46,15 @@ export default function ShopScreen() {
           <Text style={styles.searchText}>Search</Text>
         </Pressable>
 
-        <Pressable
+        <Tappable
           onPress={() => openCollection('all')}
           accessibilityRole="link"
           accessibilityLabel="All products"
-          style={({ pressed }) => [styles.all, pressed ? styles.pressed : null]}>
+          pressedStyle={styles.pressed}
+          style={styles.all}>
           <Text style={styles.allText}>All products</Text>
           <Feather name="arrow-right" size={16} color={colors.gold700} />
-        </Pressable>
+        </Tappable>
 
         {sections.isPending ? (
           <Loading />
@@ -71,11 +73,13 @@ function SectionRow({ section }: { section: Section }) {
   const photo = sectionPhoto(section.handle);
   return (
     <View style={[styles.section, { backgroundColor: tone.paper }]}>
-      <Pressable
+      <Tappable
         onPress={() => openCollection(section.handle)}
         accessibilityRole="link"
         accessibilityLabel={`${section.title}${section.empty ? ', coming soon' : ''}`}
-        style={({ pressed }) => [styles.sectionHead, pressed ? styles.pressed : null]}>
+        give={0.98}
+        pressedStyle={styles.pressed}
+        style={styles.sectionHead}>
         <View style={styles.sectionPhoto}>
           {photo || section.image ? (
             <Image
@@ -104,18 +108,20 @@ function SectionRow({ section }: { section: Section }) {
           ) : null}
         </View>
         <Feather name="chevron-right" size={20} color={tone.deep} />
-      </Pressable>
+      </Tappable>
       {section.categories.length ? (
         <View style={styles.chips}>
           {section.categories.map((category) => (
-            <Pressable
+            <Tappable
               key={category.handle}
               onPress={() => openCollection(category.handle)}
               accessibilityRole="link"
               accessibilityLabel={`${category.title}${category.empty ? ', coming soon' : ''}`}
-              style={({ pressed }) => [styles.chip, pressed ? styles.pressed : null]}>
+              give={0.94}
+              pressedStyle={styles.pressed}
+              style={styles.chip}>
               <Text style={[styles.chipText, category.empty ? styles.chipSoon : null]}>{category.title}</Text>
-            </Pressable>
+            </Tappable>
           ))}
         </View>
       ) : null}

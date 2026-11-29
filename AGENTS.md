@@ -39,6 +39,12 @@ store and release setup is in [docs/SETUP.md](docs/SETUP.md).
   screens with it; a new top-level screen goes inside that `Stack.Protected`
   unless it must be reachable signed out. The gate never closes a build
   that has no way to sign in.
+- **Movement is small, and in one place**: `src/lib/motion.ts` (springs,
+  the "pop", "Reduce Motion"). Something to tap is a `Tappable` (it gives
+  under the finger); a choice from the foot of the screen is a `Sheet`
+  (grab-handle, pull down to close). Every movement checks
+  `useReduceMotion()`. Use `useAnimated` from there, not React Native's
+  `useAnimatedValue`: the web version doesn't have it.
 - **Directions are plain links, in one place**: `src/lib/directions.ts`
   (which maps apps, which address) and `DirectionsSheet`. No URL schemes,
   no asking the phone which apps it has.

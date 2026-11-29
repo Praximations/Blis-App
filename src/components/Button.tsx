@@ -2,10 +2,11 @@
 
 import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius, type } from '@/theme/tokens';
 
+import { Tappable } from './Tappable';
 import { Text } from './Text';
 
 export interface ButtonProps {
@@ -43,7 +44,7 @@ export function Button({
   const off = disabled || loading;
   const ink = variant === 'solid' ? colors.white : variant === 'outline' ? colors.gold600 : colors.gold700;
   return (
-    <Pressable
+    <Tappable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -54,12 +55,11 @@ export function Button({
         tap();
         onPress?.();
       }}
-      style={({ pressed }) => [
+      pressedStyle={variant === 'solid' ? styles.solidPressed : styles.quietPressed}
+      style={[
         styles.base,
         size === 'sm' ? styles.small : null,
         variant === 'solid' ? styles.solid : variant === 'outline' ? styles.outline : styles.ghost,
-        pressed && variant === 'solid' ? styles.solidPressed : null,
-        pressed && variant !== 'solid' ? styles.quietPressed : null,
         wide ? styles.wide : null,
         off ? styles.off : null,
         style,
@@ -74,7 +74,7 @@ export function Button({
           </Text>
         </View>
       )}
-    </Pressable>
+    </Tappable>
   );
 }
 
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   solidPressed: { backgroundColor: colors.gold600 },
   outline: { borderWidth: 2, borderColor: colors.gold500 },
   ghost: { paddingHorizontal: 8 },
-  quietPressed: { backgroundColor: colors.linen200 },
+  quietPressed: { backgroundColor: colors.pickPaper },
   off: { opacity: 0.45 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

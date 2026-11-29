@@ -10,6 +10,7 @@ import { FlatList, Pressable, ScrollView, Share, StyleSheet, View, type NativeSc
 
 import { Button, tap } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { Heart } from '@/components/Heart';
 import { HtmlView } from '@/components/HtmlView';
 import { NutritionSection } from '@/components/NutritionSection';
 import { PhotoViewer } from '@/components/PhotoViewer';
@@ -81,7 +82,7 @@ export default function ProductScreen() {
                   accessibilityState={{ selected: saved }}
                   accessibilityLabel={saved ? 'Remove from favourites' : 'Save to favourites'}
                   style={styles.barIcon}>
-                  <Feather name="heart" size={20} color={saved ? colors.red : colors.gold600} />
+                  <Heart saved={saved} size={20} />
                 </Pressable>
                 <Pressable
                   onPress={() => void Share.share({ message: `${p.title} — ${p.onlineStoreUrl ?? shopUrl(`/products/${p.handle}`)}` }).catch(() => undefined)}

@@ -6,7 +6,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { memo, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { isLocalOnly } from '@/delivery/basket';
 import { imageUrl } from '@/shopify/storefront';
@@ -16,7 +16,9 @@ import { useShelf } from '@/state/shelf';
 import { colors, fonts, radius, shadow } from '@/theme/tokens';
 
 import { tap } from './Button';
+import { Heart } from './Heart';
 import { Price } from './Price';
+import { Tappable } from './Tappable';
 import { Text } from './Text';
 
 /** "A or B", "A, B or C" from the variants' names; '' when there is no choice. */
@@ -58,10 +60,11 @@ function ProductCardInner({ product, width }: { product: ProductSummary; width: 
   return (
     <View style={[styles.card, { width }]}>
       <Link href={{ pathname: '/products/[handle]', params: { handle: product.handle } }} asChild>
-        <Pressable
+        <Tappable
           accessibilityRole="link"
           accessibilityLabel={`${product.title}${soldOut ? ', sold out' : ''}`}
-          style={({ pressed }) => (pressed ? styles.pressed : null)}>
+          give={0.98}
+          pressedStyle={styles.pressed}>
           <View style={styles.media}>
             {product.featuredImage ? (
               <Image
@@ -99,10 +102,11 @@ function ProductCardInner({ product, width }: { product: ProductSummary; width: 
               </Text>
             ) : null}
           </View>
-        </Pressable>
+        </Tappable>
       </Link>
 
-      <Pressable
+      <Tappable
+        give={0.86}
         onPress={() => {
           tap();
           shelf.store.toggleFavourite({
@@ -118,16 +122,17 @@ function ProductCardInner({ product, width }: { product: ProductSummary; width: 
         accessibilityRole="button"
         accessibilityState={{ selected: saved }}
         accessibilityLabel={saved ? `Remove ${product.title} from favourites` : `Save ${product.title} to favourites`}
-        style={[styles.disc, styles.heart]}>
-        <Feather name="heart" size={16} color={saved ? colors.red : colors.gold600} />
-      </Pressable>
+        style={[styles.disc, styles.heart, saved ? styles.heartOn : null]}>
+        <Heart saved={saved} />
+      </Tappable>
 
       {soldOut ? (
         <View style={styles.soldOut}>
           <Text style={styles.soldOutText}>Sold out</Text>
         </View>
       ) : single ? (
-        <Pressable
+        <Tappable
+          give={0.86}
           onPress={add}
           hitSlop={8}
           accessibilityRole="button"
@@ -138,13 +143,13 @@ function ProductCardInner({ product, width }: { product: ProductSummary; width: 
           ) : (
             <Feather name={adding === 'added' ? 'check' : 'plus'} size={17} color={adding === 'added' ? colors.white : colors.gold600} />
           )}
-        </Pressable>
+        </Tappable>
       ) : (
         // Several sizes: the product page is where one is chosen.
         <Link href={{ pathname: '/products/[handle]', params: { handle: product.handle } }} asChild>
-          <Pressable hitSlop={8} accessibilityRole="link" accessibilityLabel={`Choose a size of ${product.title}`} style={styles.choose}>
+          <Tappable give={0.86} hitSlop={8} accessibilityRole="link" accessibilityLabel={`Choose a size of ${product.title}`} style={styles.choose}>
             <Feather name="plus" size={17} color={colors.gold600} />
-          </Pressable>
+          </Tappable>
         </Link>
       )}
     </View>
@@ -197,6 +202,7 @@ const styles = StyleSheet.create({
   },
   discOn: { backgroundColor: colors.gold500 },
   heart: { left: 13 },
+  heartOn: { backgroundColor: colors.heartPaper },
   add: { right: 13 },
   // A link's child takes one style, not a list.
   choose: {

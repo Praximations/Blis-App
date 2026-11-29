@@ -236,6 +236,12 @@ docs/CAR.md      Android Auto and CarPlay
 
 ### Good to know
 
+- The app answers the finger in small ways: buttons, product cards and
+  tiles give a little when pressed, a heart pops when a product is saved,
+  the basket's bag bounces when something goes in, and sheets come up from
+  the foot of the screen with a grab-handle (pull it down, tap outside or
+  use the cross to close). All of it stands still for someone who has
+  turned on "Reduce Motion" on their phone.
 - Orders placed in the app carry `_source: Blis Farms app (ios|android|web)`
   in the order's Additional details in the Shopify admin.
 - If Shopify ever refuses the Storefront token (deleted in the admin, say),

@@ -2,7 +2,7 @@
 // the app if the phone has it, the browser if not (src/lib/directions.ts).
 
 import Feather from '@expo/vector-icons/Feather';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { directionsOptions, openDirections, type Destination, type MapsApp } from '@/lib/directions';
 import { colors, fonts, radius } from '@/theme/tokens';
@@ -10,6 +10,7 @@ import { colors, fonts, radius } from '@/theme/tokens';
 import { ARRIVAL_QUESTION_TITLE, ArrivalQuestion, type ArrivalPromptProps } from './ArrivalPrompt';
 import { tap } from './Button';
 import { Sheet } from './Sheet';
+import { Tappable } from './Tappable';
 import { Text } from './Text';
 
 const ICONS: Record<MapsApp, keyof typeof Feather.glyphMap> = { apple: 'map', google: 'map-pin', waze: 'navigation' };
@@ -39,7 +40,7 @@ export function DirectionsSheet({ to, onClose, question = null }: DirectionsShee
       {to?.address ? <Text variant="bodySmall">{to.address}</Text> : null}
       <View style={styles.list}>
         {options.map((option) => (
-          <Pressable
+          <Tappable
             key={option.app}
             testID={`directions-${option.app}`}
             accessibilityRole="link"
@@ -49,13 +50,15 @@ export function DirectionsSheet({ to, onClose, question = null }: DirectionsShee
               void openDirections(option);
               onClose();
             }}
-            style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}>
+            give={0.98}
+            pressedStyle={styles.pressed}
+            style={styles.row}>
             <View style={styles.icon}>
               <Feather name={ICONS[option.app]} size={17} color={colors.gold500} />
             </View>
             <Text style={styles.label}>{option.label}</Text>
             <Feather name="arrow-up-right" size={17} color={colors.ink600} />
-          </Pressable>
+          </Tappable>
         ))}
       </View>
       <Text variant="hint">Opens in the app if you have it, otherwise in your browser.</Text>

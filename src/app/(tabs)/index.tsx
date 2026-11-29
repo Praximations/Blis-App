@@ -4,10 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { Tappable } from '@/components/Tappable';
 import { ProductRail } from '@/components/ProductRail';
 import { SectionHeader } from '@/components/SectionHeader';
 import { ErrorState } from '@/components/States';
@@ -197,12 +198,14 @@ function CategoryTile({ section }: { section: Section }) {
   const tone = toneFor(section.handle);
   const photo = sectionPhoto(section.handle);
   return (
-    <Pressable
+    <Tappable
       onPress={() => router.push({ pathname: '/collections/[handle]', params: { handle: section.handle } })}
       disabled={!section.title}
       accessibilityRole="link"
       accessibilityLabel={section.title}
-      style={({ pressed }) => [styles.tile, pressed ? styles.pressed : null]}>
+      give={0.95}
+      pressedStyle={styles.pressed}
+      style={styles.tile}>
       <View style={[styles.arch, { backgroundColor: tone.paper }]}>
         {photo || section.image ? (
           <Image
@@ -217,7 +220,7 @@ function CategoryTile({ section }: { section: Section }) {
       <Text style={styles.tileName} numberOfLines={2}>
         {section.title}
       </Text>
-    </Pressable>
+    </Tappable>
   );
 }
 
