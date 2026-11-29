@@ -11,10 +11,13 @@ import { DELIVERY_RULES } from '@/shopify/queries';
 import { storefront } from '@/shopify/storefront';
 import { BUNDLED_RULES } from './bundled-rules';
 import { dayIndex } from './days';
+import { validCoordinates } from './places';
 import type { Blackout, Rules, Slot } from './types';
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : []);
+/** A coordinate as a number, or nothing: "" and null are not zero degrees. */
+const degrees = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN);
 
 /** Rules from JSON someone else wrote: only what is well formed is kept. */
 export function parseRules(raw: unknown): Rules | null {
@@ -28,12 +31,14 @@ export function parseRules(raw: unknown): Rules | null {
     const s = item as Record<string, unknown>;
     if (dayIndex(text(s.day)) === null || dayIndex(text(s.cutoffDay)) === null) continue;
     const before = s.cutoffDaysBefore;
+    const spot = validCoordinates(degrees(s.latitude), degrees(s.longitude));
     slots.push({
       day: text(s.day).toLowerCase(),
       type: s.type === 'pickup' ? 'pickup' : 'delivery',
       location: text(s.location),
       locationId: text(s.locationId),
       details: text(s.details),
+      ...(spot ?? {}),
       cutoffDay: text(s.cutoffDay).toLowerCase(),
       cutoffHour: Number(s.cutoffHour) || 0,
       cutoffMinute: Number(s.cutoffMinute) || 0,

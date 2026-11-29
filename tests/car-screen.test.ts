@@ -170,11 +170,24 @@ it('a pickup place opens with when, where and order-by, directions and the phone
   const buttons = page.config.actions.ios as { title: string; onPress(): void }[];
   expect(buttons.map((b) => b.title)).toEqual(['Directions', 'Call us']);
   expect(page.config.actions.android).toEqual(buttons);
-
-  buttons[0].onPress();
-  expect(Linking.openURL).toHaveBeenLastCalledWith(expect.stringMatching(/^(maps:\/\/\?daddr=|google\.navigation:q=)Swank%20Farmers%20Market/));
   buttons[1].onPress();
   expect(Linking.openURL).toHaveBeenLastCalledWith('tel:+19543991131');
+
+  // Directions: the same choice of maps apps as on the phone, as many as each car's message holds.
+  buttons[0].onPress();
+  const choice = last('message');
+  expect(choice.config.message).toEqual({ text: 'Directions to Swank Farmers Market with' });
+  const apple = choice.config.actions.ios as { title: string; onPress(): void }[];
+  const android = choice.config.actions.android as { title: string; onPress(): void }[];
+  expect(android.length).toBeLessThanOrEqual(2);
+  expect(apple.length).toBeLessThanOrEqual(3);
+  const waze = [...apple, ...android].find((b) => b.title === 'Waze')!;
+  waze.onPress();
+  // Waze goes by the pin, and starts.
+  expect(Linking.openURL).toHaveBeenLastCalledWith('https://waze.com/ul?ll=26.737397%2C-80.268631&navigate=yes');
+  const google = [...apple, ...android].find((b) => b.title === 'Google Maps')!;
+  google.onPress();
+  expect(Linking.openURL).toHaveBeenLastCalledWith(expect.stringMatching(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=Swank%20Farmers%20Market.*&dir_action=navigate$/));
 
   // Android's back arrow goes back.
   page.config.headerActions.android.startHeaderAction.onPress();

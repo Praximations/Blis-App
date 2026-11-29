@@ -56,6 +56,10 @@ without signing in (development only)** at the bottom (a button customers
 never see). Behind it is the live shop: you can browse, search, fill a
 basket and reach Shopify's checkout. Nothing needs setting up for this.
 
+Two things are missing in Expo Go, because they need a real build of the
+app (part 3): the map on Delivery & pickup, and arrival alerts for pickup
+orders. Everything else works, including Directions.
+
 To see it in a browser instead, press `w` in that terminal.
 
 **A link anyone can open, without a computer:** import the repository at
@@ -146,6 +150,21 @@ git add .env && git commit -m "App settings" && git push
 Write the admin changes down in `Blis/shopify-setup/STORE-CHANGES.md`, like
 every other change to the store.
 
+### The pickup pin (one look)
+
+Directions with Waze, the map on iPhone and the arrival alert all go by the
+pickup place's coordinates. For Swank Farmers Market they are in
+`src/delivery/bundled-rules.ts`, taken from a public listing of the address
+and **not yet checked on the spot**. `npm run doctor` prints a link that
+shows the pin on a map: look once that it sits where customers should
+arrive (the entrance or the car park). To move it: in Google Maps press and
+hold the right spot, copy the two numbers, and put them in that file as
+`latitude` and `longitude`.
+
+A second pickup place gets its own two numbers in the same file. If the
+Blis Delivery app ever publishes `latitude` and `longitude` with its pickup
+places, the app uses those instead.
+
 ### When the Blis Delivery app is live (nothing to do, one thing optional)
 
 The app starts using the Blis Delivery app by itself as soon as it is
@@ -209,6 +228,29 @@ in a build, with a real account:
 3. After paying, come back to the app: the basket is empty and says thank
    you.
 4. Apple Pay or Shop Pay in the checkout sheet.
+5. Delivery & pickup → **Directions**: Apple Maps (iPhone), Google Maps and
+   Waze each open on the pickup place; one you don't have installed opens
+   in the browser. On iPhone the map shows the pin.
+6. **Arrival alerts**, start to finish. Place an order with a pickup day in
+   the app, then Account → that order: it shows the pickup card. Tap
+   Directions: the question comes first. Say yes, and answer the phone's
+   own questions (iPhone: "Allow While Using App", then "Change to Always
+   Allow", then notifications; Android: allow location, "Allow all the
+   time" on the settings page that opens, then notifications). On the
+   pickup day, arrive at the place (or, to try it sooner, move the pin to
+   where you are and make the pickup day today): "You've arrived at …"
+   appears, also with the app closed, and a tap opens the order.
+7. The same order with "Not now" instead: Directions still works, nothing
+   was asked, and "Tell me when I arrive" on the order turns it on later.
+8. Say no to the phone's question instead: the app carries on, and the
+   order says the alerts are blocked, with a link to Settings.
+9. An order for delivery: no pickup card, and no question about location
+   anywhere.
+
+What nobody has tried yet (see also the end of this page): none of 5 to 9
+has run on a real phone. On Android, one known limit: if the customer
+swipes the app away, some phones stop it entirely and no alert comes until
+the app is opened again.
 
 ## 4. Release it
 
@@ -244,7 +286,11 @@ Three things reviewers ask of a shop app:
   (`src/app/delete-account.tsx`) can post to a form instead.
 - **Privacy answers.** The app itself collects nothing; Shopify handles
   name, email, address and payment at sign-in and checkout. Answer the
-  privacy questions for those.
+  privacy questions for those. Location is not on that list: Apple's own
+  definition is that "data that is processed only on device is not
+  'collected'", and the arrival alert's location never leaves the phone.
+- **Location "Always".** See [Arrival alerts at review](#arrival-alerts-at-review)
+  below: what to write in the review notes.
 
 **Google.** Create a [Play Console](https://play.google.com/console)
 account ($25 once), create the app there, then:
@@ -256,6 +302,106 @@ npx eas-cli@latest submit --platform android
 A new personal Play account has to run a closed test with a group of
 testers before it may publish to everyone; Play Console says how many and
 for how long. A company account doesn't.
+
+Google also has a form of its own for location in the background, which
+has to be approved before a release with it goes out: next section.
+
+### Arrival alerts at review
+
+The arrival alert uses the phone's location while the app is closed. Both
+stores look at that closely. What the app does, so you can say it in their
+words:
+
+- It asks **only** a customer with a pickup order to come, **only** when
+  they tap Directions on that order, and only after this notice, shown in
+  the app with a "Turn on arrival alerts" and a "Not now" button:
+
+  > Blis Farms collects location data to enable arrival alerts for your
+  > pickup, even when the app is closed or not in use. Your location is
+  > only used on this phone: it is never sent to us or to anyone else.
+
+- It gives the phone a circle around the pickup place to watch (a
+  "geofence") and is woken when the phone crosses into it. It does not
+  follow the customer, keeps no history, and sends nothing anywhere.
+- It can be turned off on any pickup order, and everything else in the app
+  works the same without it.
+
+One practical point for both: the pickup card only shows for an order
+placed in the app on that phone, so a reviewer signing in to your test
+account won't see it. **Record the flow once on your own phones** (step 6
+in part 3) and give the stores the video.
+
+**Apple** (App Store Connect → the version → App Review Information →
+Notes). The phone's own questions already say what the location is for
+(`scripts/lib/arrival.cjs` has the wording). In the notes, write something
+like:
+
+> Location ("Always") is used for one feature: an arrival alert for
+> customers collecting an order at our pickup place. It is offered only on
+> the page of a pickup order, when the customer taps Directions, after an
+> explanation in the app. The app monitors one region around the pickup
+> place and shows a local notification on arrival; it does not track
+> location and nothing leaves the device. The app works fully if the
+> customer declines. Video of the flow: (your link).
+
+If the reviewer asks about background modes: the app declares none for
+location (watching a region doesn't need one). The one it does declare,
+"fetch", comes with Expo's background-task module.
+
+**Google** (Play Console → the app → Policy → **App content** → Sensitive
+app permissions → **Location permissions**). The form asks for:
+
+- the one feature that needs location in the background: "Arrival alerts
+  for pickup orders", and why it can't work with location only while the
+  app is open (the alert has to come while the phone is in a pocket and
+  the app closed);
+- a short video (Google suggests 30 seconds or less, recorded on an
+  Android phone) showing the notice above, the phone's permission
+  questions, and the alert arriving;
+- a privacy policy that says so. Add a sentence to
+  `https://blisfarms.com/policies/privacy-policy`, for example: "The Blis
+  Farms app can, if you turn it on, use your phone's location to tell you
+  when you arrive to collect an order. This happens on your phone; we
+  don't receive or store your location."
+
+In the **Data safety** form, location isn't data the app collects as far
+as that form defines it (collected means sent off the phone); read the
+form's own wording when you fill it in.
+
+Google weighs how much the feature gives the customer against how much it
+asks, and counts convenience for less than, say, safety. **It may say
+no.** A release that carries the permission can't go out until the form is
+approved.
+
+**If a store says no**, one line in `.env` takes it out, and the next
+build has nothing left for that store to review:
+
+| Line | What happens |
+|---|---|
+| `EXPO_PUBLIC_ARRIVAL_ALERTS=ios` | Arrival alerts on iPhone only. The Android app is built without any location permission. |
+| `EXPO_PUBLIC_ARRIVAL_ALERTS=android` | On Android only. The iPhone app never asks. |
+| `EXPO_PUBLIC_ARRIVAL_ALERTS=off` | Neither. |
+
+Directions and the map don't depend on it.
+
+Sources: Google's [location in the background](https://support.google.com/googleplay/android-developer/answer/9799150)
+and [prominent disclosure](https://support.google.com/googleplay/android-developer/answer/11150561)
+pages; Apple's [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+(5.1.1, 5.1.5, 2.5.4) and [App privacy details](https://developer.apple.com/app-store/app-privacy-details/).
+
+### A map on Android (not added)
+
+The iPhone's map is Apple's own and costs nothing. On Android an in-app
+map means Google's Maps SDK. Showing the map is free ([Google's price
+list](https://developers.google.com/maps/billing-and-pricing/pricing) lists
+it as unlimited at no charge), but Google only gives out a working key to
+a Google Cloud project with a billing account, which means a payment card
+on file ("To use Google Maps Platform products, you must have a billing
+account", [Google's FAQ](https://developers.google.com/maps/faq); without
+one a key is limited to one request a day). So Android has the Directions
+button and no map. If you decide to set that account up, it is a small
+change to add: the same module that draws Apple's map on iPhone draws
+Google's on Android once it has a key.
 
 **The app's identifier** is `com.blisfarms.app` for both stores (in
 `app.json`). Change it before the first upload if you want another; it can't

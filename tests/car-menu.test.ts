@@ -1,6 +1,6 @@
 // What the car's screen shows, worked out from orders and the delivery rules.
 
-import { CAR_LIMITS, carMenu, carPlaces, directionsUrl, phoneUrl } from '@/car/menu';
+import { CAR_LIMITS, carMenu, carPlaces, phoneUrl } from '@/car/menu';
 import { BUNDLED_RULES } from '@/delivery/bundled-rules';
 import type { Rules, Slot } from '@/delivery/types';
 import type { Order } from '@/shopify/customer';
@@ -61,6 +61,8 @@ describe('pickup places', () => {
         hours: '10 am – 1 pm',
         address: 'Swank Farmers Market, 14311 North Road, Loxahatchee Groves',
         orderBy: 'Thursday noon',
+        // The pin, for Waze.
+        coordinates: { latitude: 26.737397, longitude: -80.268631 },
       },
     ]);
   });
@@ -146,13 +148,7 @@ describe('the menu', () => {
   });
 });
 
-describe('directions and the phone', () => {
-  it("starts directions in the car's own maps", () => {
-    const address = 'Swank Farmers Market, 14311 North Road';
-    expect(directionsUrl(address, 'ios')).toBe('maps://?daddr=Swank%20Farmers%20Market%2C%2014311%20North%20Road&dirflg=d');
-    expect(directionsUrl(address, 'android')).toBe('google.navigation:q=Swank%20Farmers%20Market%2C%2014311%20North%20Road');
-  });
-
+describe('the phone', () => {
   it('dials the shop', () => {
     expect(phoneUrl('(954) 399-1131')).toBe('tel:+19543991131');
     expect(phoneUrl('+44 20 7946 0000')).toBe('tel:+442079460000');

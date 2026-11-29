@@ -10,6 +10,22 @@ const env = (value: string | undefined, fallback = '') => (value ?? '').trim() |
 export type SignInFirst = 'required' | 'optional' | 'off';
 
 /**
+ * Arrival alerts (EXPO_PUBLIC_ARRIVAL_ALERTS): "You've arrived at Swank
+ * Farmers Market" for a customer picking up an order. On unless it says
+ * otherwise; `ios` or `android` keeps it on one kind of phone only (if one
+ * store's review turns background location down), `off` on neither. The
+ * same setting decides at build time whether the app asks for background
+ * location at all (scripts/lib/arrival.cjs).
+ */
+export function arrivalAlertsFrom(value: string | undefined): { ios: boolean; android: boolean } {
+  const asked = env(value).toLowerCase();
+  if (asked === 'off') return { ios: false, android: false };
+  if (asked === 'ios') return { ios: true, android: false };
+  if (asked === 'android') return { ios: false, android: true };
+  return { ios: true, android: true };
+}
+
+/**
  * Does the app open on the sign-in page? (EXPO_PUBLIC_SIGN_IN_FIRST)
  *   required  nobody gets in without signing in or creating an account;
  *   optional  the page comes first, with "Look around first";
@@ -61,6 +77,8 @@ export const config = {
     androidAuto: env(process.env.EXPO_PUBLIC_ANDROID_AUTO).toLowerCase() === 'on',
     carPlay: ['driving-task', 'quick-ordering'].includes(env(process.env.EXPO_PUBLIC_CARPLAY).toLowerCase()),
   },
+  /** Arrival alerts for pickup orders, per kind of phone (see arrivalAlertsFrom). */
+  arrivalAlerts: arrivalAlertsFrom(process.env.EXPO_PUBLIC_ARRIVAL_ALERTS),
   /** Numeric shop id: the app's sign-in callback is shop.<id>.app://callback. */
   shopId: env(process.env.EXPO_PUBLIC_SHOPIFY_SHOP_ID, '95581405551'),
   /** The delivery app's proxy path on the storefront. */

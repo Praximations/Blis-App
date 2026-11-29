@@ -10,6 +10,13 @@ export interface Slot {
   locationId?: string;
   /** Pickup: hours and address. */
   details: string;
+  /**
+   * Pickup: where exactly (decimal degrees), for the map, for directions
+   * that land on the right spot, and for the arrival alert. Optional: a
+   * place without them still gets directions by its address.
+   */
+  latitude?: number;
+  longitude?: number;
   /** Ordering closes on this day… */
   cutoffDay: string;
   /** …at this time (shop time). */

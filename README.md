@@ -25,7 +25,8 @@ products, the same basket rules for delivery and pickup, the same checkout.
 | Search | Suggestions while typing, results, recent searches. |
 | Basket | Lines, quantities, discount code, the delivery card (Delivery / Pickup, ZIP check, day, time window), checkout. Says so when something sold out or the shop has fewer than asked for. |
 | Account | Who is signed in, orders, "Order again", "Buy again", "Follow your driver", favourites, help and policies, "Delete my account". |
-| Delivery & pickup | The week's days, order-by times, areas and ZIP codes, from the same rules the basket uses; directions to the pickup place. |
+| Order (`/orders/…`) | What was in it and where it stands. A pickup order placed in the app also shows where and when to collect it, **Directions**, and the arrival alert's switch. |
+| Delivery & pickup | The week's days, order-by times, areas and ZIP codes, from the same rules the basket uses; the pickup place on a map (iPhone) and **Directions** with Apple Maps, Google Maps or Waze. |
 
 Checkout is Shopify's own, opened in the phone's browser sheet, so Apple
 Pay, Shop Pay and saved cards work as on the website. When the customer
@@ -45,7 +46,9 @@ Then press `w` for the web, `i` for the iOS simulator or `a` for Android, or
 scan the code with Expo Go on a phone. It opens on the sign-in page; while
 developing, "Continue without signing in (development only)" at its foot
 lets you in. Behind it the app works against the live shop as it is,
-without any setup: browsing, search and the basket need no key.
+without any setup: browsing, search and the basket need no key. (Expo Go
+has no map and no arrival alerts: those need a real build, and switch
+themselves off there.)
 
 **Setting it up for real** (Shopify admin, building, the app stores) is in
 [docs/SETUP.md](docs/SETUP.md), step by step. Two commands do most of it:
@@ -99,6 +102,37 @@ Apple sometimes turns down shop apps that demand an account before
 browsing; if that happens, `optional` is the answer and needs no other
 change. More in [docs/SETUP.md](docs/SETUP.md), part 4.
 
+## Maps and arrival alerts
+
+- **Directions** to a pickup place (Delivery & pickup, the basket's pickup
+  card, a pickup order, the car screen) offer Apple Maps, Google Maps or
+  Waze. Each is a plain link: the app if the phone has it, the browser if
+  not. Waze is given the place's pin (coordinates in the delivery rules,
+  `src/delivery/bundled-rules.ts`), so it lands on the spot.
+- **The map** on Delivery & pickup is Apple's own, on iPhone (iOS 17 and
+  later): free, no key. Android has no in-app map: Google's is free to show
+  but needs a Google Cloud account with a payment card, so Android keeps the
+  Directions button.
+- **Arrival alerts**: a customer with a pickup order to come can be told
+  "You've arrived at Swank Farmers Market. Order #1042 is ready. Tap to show
+  it." on reaching the place on the pickup day. The app asks about it once,
+  when they tap Directions on a pickup order, in plain words, and only then
+  does the phone ask for location and notifications. Nobody else is ever
+  asked, and saying no changes nothing else. The phone does the watching (a
+  circle around the pickup place); the location never leaves it.
+
+Three things to know:
+
+- The app knows an order is a pickup order only when it was **placed in the
+  app on that phone** (Shopify doesn't tell a customer's app how an order
+  is to be collected). Orders placed on the website show without the pickup
+  card.
+- Both stores review the use of location while the app is closed. What
+  they ask, and the one setting that takes it out again
+  (`EXPO_PUBLIC_ARRIVAL_ALERTS`), is in [docs/SETUP.md](docs/SETUP.md), part 4.
+- The map and the alerts need a real build. In Expo Go and in a browser
+  they switch themselves off and the rest of the app carries on.
+
 ## The car screen (Android Auto, CarPlay)
 
 The app is prepared for both and both are switched off. Neither Apple nor
@@ -123,12 +157,17 @@ That runs the typecheck, the linter and the tests (`tests/`):
   the basket (sold out, short stock, order of changes), the sign-in session
   (renewal, expiry, who was here before), when the sign-in page comes first,
   nutrition labels, the car screen (what it shows, "Order again", the
-  switches and what they change in the native build) and the small helpers;
+  switches and what they change in the native build), directions links and
+  pickup pins, arrival alerts (which orders are pickup orders, which places
+  are watched, what is asked and in which order, the notification) and the
+  small helpers;
 - **iphone** and **android** (`tests/native/`): the real screens, rendered
   as a phone renders them, against a stand-in for Shopify (`fake-shop.ts`):
-  the sign-in page first, signing in and out, "Look around first", then
-  from Home to a product, the basket and a delivery day. They catch what a
-  browser forgives.
+  the sign-in page first, signing in and out, "Look around first", from
+  Home to a product, the basket and a delivery day, then the directions
+  chooser, the map (iPhone only) and a pickup order's arrival question,
+  with the phone's permissions stood in for. They catch what a browser
+  forgives.
 
 The web version builds with `npm run build:web` into `dist/`; `vercel.json`
 lets Vercel do that from the repository for a link to share.
@@ -149,6 +188,7 @@ src/
   delivery/      rules, days and cut-offs, the Blis Delivery app, cart attributes
   state/         the basket, the delivery choice, the session, favourites;
                  gate.ts decides whether the sign-in page comes first
+  arrival/       arrival alerts for pickup orders: tickets, the plan, the phone's side
   car/           the car screen (Android Auto, CarPlay), off unless switched on
   theme/         colours, type and radii from the website's theme
   lib/           money, HTML, links, storage
@@ -184,7 +224,12 @@ docs/CAR.md      Android Auto and CarPlay
 - "My week" (the weekly plan), the inbox, restaurant accounts and quick
   order, and subscriptions: on the website only.
 - Lab results (the store has none yet) and driver tips in the basket.
-- Push notifications (delivery texts still come by SMS).
+- Push notifications from the shop (delivery texts still come by SMS). The
+  one notification the app shows is its own arrival alert.
+- A map on Android, and the delivery areas on any map: the rules know the
+  areas as town names and ZIP codes, not as shapes to draw.
+- Pickup details on orders placed on the website (see Maps and arrival
+  alerts).
 - Favourites are kept on the phone; they don't sync with the website's.
 - Our Roots, Find Us, Help, the FAQ and the policies open the website.
 - Stories: the shop's blogs are empty, so there is nothing to show yet.

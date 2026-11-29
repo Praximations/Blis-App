@@ -8,8 +8,9 @@
 // Android Auto
 //   - the app is declared a "point of interest" app, not a navigation app;
 //   - the permissions the library asks for on behalf of navigation apps
-//     (location, microphone, the car's speed and fuel) are taken out again:
-//     the shop's car screen uses none of them;
+//     (a location service, the microphone, the car's speed and fuel) are
+//     taken out again: the shop's car screen uses none of them. (Location
+//     itself is the arrival alert's to decide: app.config.js.)
 //   - the library's classes are kept when the release build shrinks the app.
 //
 // CarPlay
@@ -43,8 +44,6 @@ const ANDROID_AUTO_CATEGORY = 'poi';
 
 /** Asked for by the library for navigation apps; nothing on the shop's car screen uses them. */
 const UNUSED_PERMISSIONS = [
-  'android.permission.ACCESS_FINE_LOCATION',
-  'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.FOREGROUND_SERVICE_LOCATION',
   'android.permission.RECORD_AUDIO',
   'com.google.android.gms.permission.CAR_FUEL',

@@ -21,12 +21,13 @@ import {
 import { Linking, Platform } from 'react-native';
 
 import { config } from '@/config';
+import { canDirect, directionsOptions } from '@/lib/directions';
 import { getOrders, type Order } from '@/shopify/customer';
 import type { AuthStore } from '@/state/auth';
 import type { CartStore } from '@/state/cart';
 import type { DeliveryStore } from '@/state/delivery';
 
-import { carMenu, directionsUrl, phoneUrl, type CarMenu, type CarOrder, type CarPlace } from './menu';
+import { carMenu, phoneUrl, type CarMenu, type CarOrder, type CarPlace } from './menu';
 
 export interface CarStores {
   auth: AuthStore;
@@ -135,13 +136,41 @@ function showPlace(place: CarPlace) {
   const items: TextRow[] = [row('When', [place.days, place.hours].filter(Boolean).join(', '))];
   if (place.address) items.push(row('Where', place.address));
   items.push(row('Order by', `${place.orderBy}, for that week's pickup`));
-  const directions: TextButton<InformationTemplate>[] = place.address
-    ? [{ type: 'text', title: 'Directions', style: 'confirm', onPress: () => open(directionsUrl(place.address, Platform.OS)) }]
+  const directions: TextButton<InformationTemplate>[] = canDirect(place)
+    ? [{ type: 'text', title: 'Directions', style: 'confirm', onPress: () => chooseDirections(place) }]
     : [];
   void new InformationTemplate({
     title: text(place.name),
     items: items as InformationItems,
     actions: buttons([...directions, ...callButton()]),
+    headerActions: backHeader,
+  })
+    .push()
+    .catch(() => undefined);
+}
+
+/** "Directions with…": the same choice as on the phone, as many as the car's message has room for. */
+function chooseDirections(place: CarPlace) {
+  const apps = directionsOptions(place, Platform.OS, { startNow: true }).map(
+    (option): TextButton<MessageTemplate> => ({
+      type: 'text',
+      title: option.label,
+      onPress: () => {
+        open(option.url);
+        pop();
+      },
+    }),
+  );
+  const [first, second, third] = apps;
+  if (!first) return;
+  void new MessageTemplate({
+    title: text('Directions'),
+    message: text(`Directions to ${place.name} with`),
+    actions: {
+      // Android's message has two buttons, CarPlay's three.
+      android: second ? [first, second] : [first],
+      ios: third && second ? [first, second, third] : second ? [first, second] : [first],
+    },
     headerActions: backHeader,
   })
     .push()

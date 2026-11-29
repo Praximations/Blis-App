@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +20,7 @@ import { formatMoney } from '@/lib/money';
 import { getProductsById } from '@/shopify/catalog';
 import { boughtProductIds, getOrders, orderStatus, type Order } from '@/shopify/customer';
 import { useAuth } from '@/state/auth';
+import { usePickups } from '@/state/pickups';
 import { useShelf } from '@/state/shelf';
 import { logoStacked } from '@/theme/photos';
 import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
@@ -42,6 +44,12 @@ export default function AccountScreen() {
     enabled: auth.signedIn,
   });
   const list = orders.data?.pages.flatMap((page) => page.nodes) ?? [];
+  // A pickup order placed on this phone finds its order here (src/arrival/tickets.ts).
+  const pickups = usePickups();
+  useEffect(() => {
+    const loaded = orders.data?.pages.flatMap((page) => page.nodes) ?? [];
+    if (loaded.length) pickups.store.link(loaded);
+  }, [orders.data, pickups.store, pickups.ready]);
   // "Buy again": what the last orders held, read fresh so prices and "sold out" are today's.
   const boughtIds = boughtProductIds(list);
   const bought = useQuery({

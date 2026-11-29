@@ -21,7 +21,7 @@ const plugin = require('../plugins/with-car.js') as {
 
 /** Loads a config file the way the build does, with these settings in the environment. */
 function withSettings<T>(settings: Record<string, string>, load: () => T): T {
-  const names = ['EXPO_PUBLIC_ANDROID_AUTO', 'EXPO_PUBLIC_CARPLAY'];
+  const names = ['EXPO_PUBLIC_ANDROID_AUTO', 'EXPO_PUBLIC_CARPLAY', 'EXPO_PUBLIC_ARRIVAL_ALERTS'];
   const before = names.map((name) => process.env[name]);
   names.forEach((name) => (process.env[name] = settings[name] ?? ''));
   try {
@@ -84,14 +84,18 @@ describe('the native build', () => {
     for (const name of LIBRARIES) expect(apple[name].platforms).toEqual({ android: null });
   });
 
-  type AppConfig = (input: { config: { plugins: unknown[] } }) => { plugins: unknown[] };
+  type AppConfig = (input: { config: { plugins: unknown[] } }) => { plugins: unknown[]; android: { blockedPermissions: string[] } };
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const appConfig = (settings: Record<string, string>) => withSettings(settings, () => (require('../app.config.js') as AppConfig)({ config: { plugins: ['expo-router'] } }));
 
+  const carPlugin = (settings: Record<string, string>) =>
+    appConfig(settings).plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === './plugins/with-car');
+
   it('adds the car plugin only when a switch is on', () => {
-    expect(appConfig({}).plugins).toEqual(['expo-router']);
-    expect(appConfig({ EXPO_PUBLIC_ANDROID_AUTO: 'on' }).plugins).toEqual(['expo-router', ['./plugins/with-car', { androidAuto: true, carPlay: null }]]);
-    expect(appConfig({ EXPO_PUBLIC_CARPLAY: 'quick-ordering' }).plugins[1]).toEqual(['./plugins/with-car', { androidAuto: false, carPlay: 'quick-ordering' }]);
+    expect(appConfig({}).plugins[0]).toBe('expo-router');
+    expect(carPlugin({})).toBeUndefined();
+    expect(carPlugin({ EXPO_PUBLIC_ANDROID_AUTO: 'on' })).toEqual(['./plugins/with-car', { androidAuto: true, carPlay: null }]);
+    expect(carPlugin({ EXPO_PUBLIC_CARPLAY: 'quick-ordering' })).toEqual(['./plugins/with-car', { androidAuto: false, carPlay: 'quick-ordering' }]);
   });
 
   it('refuses to build with a setting it does not understand', () => {
@@ -131,7 +135,12 @@ describe('CarPlay in the iPhone project', () => {
 describe('Android Auto in the Android project', () => {
   it("takes out the permissions the car library asks for that the shop's car screen never uses", () => {
     expect(plugin.UNUSED_PERMISSIONS).toEqual(
-      expect.arrayContaining(['android.permission.ACCESS_FINE_LOCATION', 'android.permission.RECORD_AUDIO', 'com.google.android.gms.permission.CAR_SPEED']),
+      expect.arrayContaining(['android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.RECORD_AUDIO', 'com.google.android.gms.permission.CAR_SPEED']),
     );
+  });
+
+  it('leaves location itself alone: the arrival alert for pickup orders needs it', () => {
+    expect(plugin.UNUSED_PERMISSIONS).not.toContain('android.permission.ACCESS_FINE_LOCATION');
+    expect(plugin.UNUSED_PERMISSIONS).not.toContain('android.permission.ACCESS_COARSE_LOCATION');
   });
 });

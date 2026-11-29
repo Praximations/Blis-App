@@ -58,7 +58,7 @@ One list, and one page behind each row:
 | On the list | What it opens |
 |---|---|
 | **Your order**: "Order #1042 · Being prepared · 3 items · $40" | Its status, when it was placed, where it is going; "Call us". |
-| **Pickup**: "Swank Farmers Market · Saturday · 10 am – 1 pm" | When, where, the order-by time; **Directions** (the car's own maps) and "Call us". |
+| **Pickup**: "Swank Farmers Market · Saturday · 10 am – 1 pm" | When, where, the order-by time; **Directions** (the same choice as on the phone: Apple Maps, Google Maps or Waze) and "Call us". |
 | **Order again**: the last three orders | Puts that order back in the basket and says "Check out on your phone once you have parked." |
 
 Signed out, it shows the pickup place and "Sign in on your phone". Payment
@@ -110,9 +110,10 @@ anyone a date.
 
 What the switch does to the Android app: it builds in the car library,
 declares the app a point of interest app for Android Auto, and removes the
-permissions the library asks for on behalf of navigation apps (location,
-microphone, the car's speed, fuel and mileage), none of which the shop's
-car screen uses.
+permissions the library asks for on behalf of navigation apps (a location
+service, the microphone, the car's speed, fuel and mileage), none of which
+the shop's car screen uses. (Whether the app may use location at all is the
+arrival alert's business, not the car's: docs/SETUP.md, part 4.)
 
 ## Turning on CarPlay
 
@@ -164,8 +165,9 @@ project has not had. Whoever turns a switch on should check each:
 - **The car opens the app on its own**, with the phone locked and the app
   not running: the list appears, signed in.
 - **Directions and "Call us"** start in the car. They are sent the way the
-  phone app sends them (a maps address, a phone number); the library has no
-  call of its own for this, and a car may want it asked differently.
+  phone app sends them (the same links to Apple Maps, Google Maps or Waze,
+  and a phone number); the library has no call of its own for this, and a
+  car may want it asked differently.
 - **The lists fit.** Cars cut long lists and long lines short, each to its
   own limit.
 - **Signing in and out on the phone** while connected: the list follows.

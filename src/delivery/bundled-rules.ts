@@ -83,6 +83,10 @@ export const BUNDLED_RULES: Rules = {
       type: 'pickup',
       location: 'Swank Farmers Market',
       details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves',
+      // Where the pin goes: taken from a public listing of this address, not
+      // yet checked on the spot. `npm run doctor` prints a link to look at it.
+      latitude: 26.737397,
+      longitude: -80.268631,
       cutoffDay: 'thursday',
       cutoffHour: 12,
       areas: [],

@@ -7,7 +7,7 @@
 // the lists are short (both stores ask for that: Apple allows a few recent
 // orders, Google tasks of five screens or fewer).
 
-import { capitalize, clockText, pickupSlots, sentenceList } from '@/delivery/days';
+import { pickupPlaces, type Coordinates } from '@/delivery/places';
 import type { Rules } from '@/delivery/types';
 import { orderDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
@@ -32,6 +32,8 @@ export interface CarPlace {
   address: string;
   /** "Thursday noon" */
   orderBy: string;
+  /** Where exactly, when the rules say (Waze goes by this). */
+  coordinates: Coordinates | null;
 }
 
 export interface CarOrder {
@@ -73,40 +75,11 @@ export interface CarMenuInput {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-const parts = (details: string) =>
-  details
-    .split('·')
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-const isHours = (part: string) => /\b(am|pm)\b/i.test(part) || /\d{1,2}:\d{2}/.test(part);
-
-/** The pickup places in the rules, one entry per place however many days it has. */
+/** The pickup places in the rules, one entry per place however many days it has: the first few. */
 export function carPlaces(rules: Rules): CarPlace[] {
-  const places = new Map<string, CarPlace & { dayNames: string[] }>();
-  for (const slot of pickupSlots(rules)) {
-    const name = slot.location.trim();
-    if (!name) continue;
-    const found = places.get(name);
-    if (found) {
-      if (!found.dayNames.includes(slot.day)) found.dayNames.push(slot.day);
-      continue;
-    }
-    const pieces = parts(slot.details);
-    const address = pieces.filter((part) => !isHours(part)).join(', ');
-    places.set(name, {
-      name,
-      dayNames: [slot.day],
-      days: '',
-      hours: pieces.filter(isHours).join(', '),
-      address: address ? `${name}, ${address}` : '',
-      orderBy: `${capitalize(slot.cutoffDay)} ${clockText(slot.cutoffHour, slot.cutoffMinute ?? 0)}`,
-    });
-  }
-  return [...places.values()].slice(0, CAR_LIMITS.places).map(({ dayNames, ...place }) => ({
-    ...place,
-    days: sentenceList(dayNames.map(capitalize)),
-  }));
+  return pickupPlaces(rules)
+    .slice(0, CAR_LIMITS.places)
+    .map(({ name, days, hours, address, orderBy, coordinates }) => ({ name, days, hours, address, orderBy, coordinates }));
 }
 
 function statusOf(order: Order): string {
@@ -158,15 +131,6 @@ export function carMenu({ signedIn, orders, failed = false, rules, now }: CarMen
       .filter((order) => order.lines.length > 0)
       .slice(0, CAR_LIMITS.again),
   };
-}
-
-/**
- * The address that starts directions in the car's maps: Apple Maps on
- * CarPlay, Google Maps on Android Auto.
- */
-export function directionsUrl(address: string, os: string): string {
-  const to = encodeURIComponent(address);
-  return os === 'ios' ? `maps://?daddr=${to}&dirflg=d` : `google.navigation:q=${to}`;
 }
 
 /** "(954) 399-1131" → "tel:+19543991131" (a ten-digit number is a US one). */

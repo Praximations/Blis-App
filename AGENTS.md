@@ -39,6 +39,20 @@ store and release setup is in [docs/SETUP.md](docs/SETUP.md).
   screens with it; a new top-level screen goes inside that `Stack.Protected`
   unless it must be reachable signed out. The gate never closes a build
   that has no way to sign in.
+- **Directions are plain links, in one place**: `src/lib/directions.ts`
+  (which maps apps, which address) and `DirectionsSheet`. No URL schemes,
+  no asking the phone which apps it has.
+- **Location is asked for in one place, for one thing**: the arrival
+  question on a pickup order (`ArrivalStore.turnOn`, `src/state/arrival.tsx`),
+  after the notice in `ArrivalPrompt.tsx` (both app stores require its
+  wording; don't shorten it). Nothing else may request location or
+  notifications. The three Expo modules behind it are loaded only through
+  `src/arrival/native.ts`, the map only in `PickupMap.ios.tsx`: anything
+  that needs a real build must switch itself off in Expo Go and on the web
+  (`src/lib/native.ts`), never break them.
+- A pickup order is known by its **ticket** (`src/arrival/tickets.ts`),
+  noted when a pickup basket goes to checkout: Shopify's customer API has
+  no field for it. `src/arrival/plan.ts` and `tickets.ts` are pure.
 - **The car screen is off unless switched on, and off must mean
   untouched** (docs/CAR.md): with `EXPO_PUBLIC_ANDROID_AUTO` and
   `EXPO_PUBLIC_CARPLAY` empty, the native projects Expo generates and the

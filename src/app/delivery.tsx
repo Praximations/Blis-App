@@ -6,12 +6,16 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { DirectionsSheet } from '@/components/DirectionsSheet';
 import { Field } from '@/components/Field';
+import { PickupMap } from '@/components/PickupMap';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { capitalize, clockText, isPickup, sentenceList, upcoming } from '@/delivery/days';
+import { pickupPlaces, type PickupPlace } from '@/delivery/places';
 import type { Slot } from '@/delivery/types';
-import { openMaps, openWeb, pickupAddress } from '@/lib/links';
+import { canDirect } from '@/lib/directions';
+import { openWeb } from '@/lib/links';
 import { useDelivery } from '@/state/delivery';
 import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
 
@@ -21,6 +25,17 @@ export default function DeliveryScreen() {
   const d = useDelivery();
   const { rules, choice, store } = d;
   const [query, setQuery] = useState(choice.query);
+  /** The place directions were asked for; the sheet is open while there is one. */
+  const [directionsTo, setDirectionsTo] = useState<PickupPlace | null>(null);
+
+  // Each pickup place once, however many days it has: the map goes with its first day.
+  const places = pickupPlaces(rules);
+  const placeOfSlot = (slot: Slot) => places.find((place) => place.key === (slot.locationId || slot.location.trim()));
+  const firstDayOf = new Map<string, number>();
+  rules.slots.forEach((slot, index) => {
+    const place = isPickup(slot) ? placeOfSlot(slot) : undefined;
+    if (place && !firstDayOf.has(place.key)) firstDayOf.set(place.key, index);
+  });
 
   // ZIP codes by area, areas in the order the days list them.
   const byArea = new Map<string, string[]>();
@@ -75,38 +90,44 @@ export default function DeliveryScreen() {
 
           <View style={styles.group}>
             <Text variant="heading">The week</Text>
-            {rules.slots.map((slot, index) => (
-              <View key={`${slot.day}-${slot.type}-${index}`} style={styles.day}>
-                <View style={styles.dayIcon}>
-                  <Feather name={isPickup(slot) ? 'map-pin' : 'truck'} size={17} color={colors.gold500} />
+            {rules.slots.map((slot, index) => {
+              const place = isPickup(slot) ? placeOfSlot(slot) : undefined;
+              return (
+                <View key={`${slot.day}-${slot.type}-${index}`} style={styles.day}>
+                  <View style={styles.dayIcon}>
+                    <Feather name={isPickup(slot) ? 'map-pin' : 'truck'} size={17} color={colors.gold500} />
+                  </View>
+                  <View style={styles.dayWords}>
+                    <Text style={styles.dayTitle}>
+                      {capitalize(slot.day)} · {isPickup(slot) ? 'Pickup' : 'Delivery'}
+                    </Text>
+                    <Text variant="bodySmall">{orderBy(slot)}</Text>
+                    {isPickup(slot) ? (
+                      <>
+                        <Text variant="bodySmall">
+                          Pickup at {[slot.location, slot.details].filter(Boolean).join(', ')}. Open to everyone.
+                        </Text>
+                        {place && firstDayOf.get(place.key) === index ? (
+                          <PickupMap place={place} onPress={() => setDirectionsTo(place)} />
+                        ) : null}
+                        {canDirect(place) ? (
+                          <Button
+                            label="Directions"
+                            icon="navigation"
+                            size="sm"
+                            variant="ghost"
+                            onPress={() => setDirectionsTo(place)}
+                            style={styles.directions}
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <Text variant="bodySmall">Delivery areas: {sentenceList(slot.areas)}.</Text>
+                    )}
+                  </View>
                 </View>
-                <View style={styles.dayWords}>
-                  <Text style={styles.dayTitle}>
-                    {capitalize(slot.day)} · {isPickup(slot) ? 'Pickup' : 'Delivery'}
-                  </Text>
-                  <Text variant="bodySmall">{orderBy(slot)}</Text>
-                  {isPickup(slot) ? (
-                    <>
-                      <Text variant="bodySmall">
-                        Pickup at {[slot.location, slot.details].filter(Boolean).join(', ')}. Open to everyone.
-                      </Text>
-                      {pickupAddress(slot.location, slot.details) ? (
-                        <Button
-                          label="Directions"
-                          icon="navigation"
-                          size="sm"
-                          variant="ghost"
-                          onPress={() => void openMaps(pickupAddress(slot.location, slot.details))}
-                          style={styles.directions}
-                        />
-                      ) : null}
-                    </>
-                  ) : (
-                    <Text variant="bodySmall">Delivery areas: {sentenceList(slot.areas)}.</Text>
-                  )}
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
 
           {byArea.size ? (
@@ -128,6 +149,7 @@ export default function DeliveryScreen() {
           <Button label="More questions and answers" variant="outline" wide onPress={() => void openWeb('/pages/faq')} />
         </View>
       </ScrollView>
+      <DirectionsSheet to={directionsTo} onClose={() => setDirectionsTo(null)} />
     </View>
   );
 }

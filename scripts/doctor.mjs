@@ -6,8 +6,12 @@
 //
 // It only reads. Values come from the environment, then .env.local, then .env.
 
+import fs from 'node:fs';
+import path from 'node:path';
+
+import arrival from './lib/arrival.cjs';
 import car from './lib/car.cjs';
-import { checkShop, checkToken, discoverSignIn, looksLikeClientId, readSettings, request, storefront } from './lib/shop.mjs';
+import { checkShop, checkToken, discoverSignIn, looksLikeClientId, readSettings, request, root, storefront } from './lib/shop.mjs';
 
 const settings = readSettings();
 const { domain, store, token, clientId, shopId, proxyPath, signInFirst } = settings;
@@ -59,6 +63,9 @@ if (!reachable) {
 
 // ─── 3. Delivery: the rules and the Blis Delivery app ───────────────────────
 
+/** The pickup days in the rules the Blis Delivery app publishes, when they could be read. */
+let publishedPickups = [];
+
 if (reachable) {
   let published = null;
   if (tokenWorks) {
@@ -70,6 +77,7 @@ if (reachable) {
     }
   }
   if (published?.slots?.length) {
+    publishedPickups = published.slots.filter((s) => s?.type === 'pickup' && s.location);
     const days = [...new Set(published.slots.map((s) => `${s.day} (${s.type})`))].join(', ');
     ok('Delivery rules', `Published by the Blis Delivery app${published.updatedAt ? ` on ${String(published.updatedAt).slice(0, 10)}` : ''}: ${days}.`);
   } else {
@@ -153,6 +161,54 @@ if (reachable) {
       'A build with this on has not been compiled or tried from this project, and it changes how the phone app starts: test the phone app again too (docs/CAR.md).',
     );
   }
+}
+
+// ─── 6. Maps and arrival alerts ─────────────────────────────────────────────
+
+{
+  // The pickup places and their pins, as the copy of the rules shipped in the app has them.
+  const source = fs.readFileSync(path.join(root, 'src/delivery/bundled-rules.ts'), 'utf8');
+  const bundled = [...source.matchAll(/\{\s*day: '\w+',\s*type: 'pickup',([\s\S]*?)\n {4}\}/g)].map(([, body]) => ({
+    location: /location: '([^']*)'/.exec(body)?.[1] ?? '',
+    latitude: Number(/latitude: (-?[\d.]+)/.exec(body)?.[1] ?? NaN),
+    longitude: Number(/longitude: (-?[\d.]+)/.exec(body)?.[1] ?? NaN),
+  }));
+  const pinned = (place) => Number.isFinite(Number(place.latitude)) && Number.isFinite(Number(place.longitude)) && !(Number(place.latitude) === 0 && Number(place.longitude) === 0);
+  const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const places = new Map();
+  for (const place of [...bundled, ...publishedPickups]) {
+    const known = pinned(place) ? place : bundled.find((b) => sameName(b.location, place.location) && pinned(b));
+    places.set(String(place.location).trim().toLowerCase(), { name: place.location, pin: known ? [Number(known.latitude), Number(known.longitude)] : null });
+  }
+  for (const { name, pin } of places.values()) {
+    if (pin) {
+      ok(
+        `Pickup pin: ${name}`,
+        `${pin[0]}, ${pin[1]}. Waze, the map on iPhone and the arrival alert go by it. Look at it once: https://www.google.com/maps?q=${pin[0]},${pin[1]}`,
+      );
+    } else {
+      warn(
+        `Pickup pin: ${name}`,
+        'No coordinates. Directions still work by the address, but there is no map and no arrival alert for this place.',
+        'Add latitude and longitude to its pickup day in src/delivery/bundled-rules.ts (in Google Maps: press and hold the spot, copy the two numbers).',
+      );
+    }
+  }
+
+  const alerts = arrival.arrivalSettings();
+  for (const problem of alerts.problems) fail('Arrival alerts', problem, 'docs/SETUP.md, part 4');
+  if (!alerts.problems.length) {
+    const where = alerts.ios && alerts.android ? 'iPhone and Android' : alerts.ios ? 'iPhone only' : alerts.android ? 'Android only' : '';
+    if (where) {
+      ok(
+        'Arrival alerts',
+        `On (${where}). Those builds ask for location while the app is closed, which ${alerts.ios && alerts.android ? 'both stores review' : alerts.ios ? 'Apple reviews' : 'Google reviews'} before release (docs/SETUP.md, part 4). They need a real build (not Expo Go), and have not been tried on a real phone from this project.`,
+      );
+    } else {
+      ok('Arrival alerts', 'Off (EXPO_PUBLIC_ARRIVAL_ALERTS=off): the app is built without any location permission.');
+    }
+  }
+  ok('Map', "iPhone: Apple's own map on Delivery & pickup (free, no key; needs a real build and iOS 17). Android: none, by choice: Google's needs a Cloud account with a payment card (docs/SETUP.md).");
 }
 
 // ─── The answer ─────────────────────────────────────────────────────────────

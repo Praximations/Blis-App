@@ -13,12 +13,15 @@ import { Platform, View } from 'react-native';
 
 import { ScreenError } from '@/components/ScreenError';
 import { Toast } from '@/components/Toast';
+import { useArrivalTaps } from '@/arrival/taps';
+import { ArrivalProvider } from '@/state/arrival';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { CartProvider } from '@/state/cart';
 import { DeliveryProvider } from '@/state/delivery';
 import { gateFor } from '@/state/gate';
+import { PickupsProvider } from '@/state/pickups';
 import { ShelfProvider } from '@/state/shelf';
-import { authStore, cartStore, deliveryStore, shelfStore } from '@/state/stores';
+import { arrivalStore, authStore, cartStore, deliveryStore, pickupStore, shelfStore } from '@/state/stores';
 import { colors } from '@/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -65,10 +68,14 @@ export default function RootLayout() {
         <DeliveryProvider store={deliveryStore}>
           <AuthProvider store={authStore}>
             <ShelfProvider store={shelfStore}>
-              <ThemeProvider value={theme}>
-                <Screens fontsReady={fontsReady} />
-                <StatusBar style="dark" />
-              </ThemeProvider>
+              <PickupsProvider store={pickupStore}>
+                <ArrivalProvider store={arrivalStore}>
+                  <ThemeProvider value={theme}>
+                    <Screens fontsReady={fontsReady} />
+                    <StatusBar style="dark" />
+                  </ThemeProvider>
+                </ArrivalProvider>
+              </PickupsProvider>
             </ShelfProvider>
           </AuthProvider>
         </DeliveryProvider>
@@ -92,6 +99,9 @@ function Screens({ fontsReady }: { fontsReady: boolean }) {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
+
+  // A tap on "You've arrived…" opens its order, once the shop's screens are open to this customer.
+  useArrivalTaps(ready && gate === 'open');
 
   if (!ready) return null;
 

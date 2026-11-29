@@ -7,11 +7,13 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { useFollowing } from '@/lib/hooks';
-import { openMaps, pickupAddress } from '@/lib/links';
+import { placeOf } from '@/delivery/places';
+import { canDirect, type Destination } from '@/lib/directions';
 import { useDelivery } from '@/state/delivery';
 import { colors, fonts, radius } from '@/theme/tokens';
 
 import { tap } from './Button';
+import { DirectionsSheet } from './DirectionsSheet';
 import { Field } from './Field';
 import { Text } from './Text';
 
@@ -25,6 +27,10 @@ export function DeliveryCard() {
   const [query, setQuery] = useFollowing(choice.query);
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
+  /** Where directions were asked to; the chooser is open while there is one. */
+  const [directionsTo, setDirectionsTo] = useState<Destination | null>(null);
+  // The pickup place as the rules have it (with its pin, when they give one).
+  const pickupSpot = d.pickupPlace ? placeOf(d.rules, d.pickupPlace) : null;
 
   // A chosen day beyond the first three stays in view.
   const chosenIndex = d.days.findIndex((day) => day.iso === choice.date);
@@ -76,12 +82,12 @@ export function DeliveryCard() {
             <Text style={styles.title}>{d.pickupPlace?.name ?? 'Pickup'}</Text>
             <Text style={styles.sub}>{[d.pickupDays, d.pickupPlace?.details].filter(Boolean).join(', ')}</Text>
           </View>
-          {d.pickupPlace && pickupAddress(d.pickupPlace.name, d.pickupPlace.details) ? (
+          {canDirect(pickupSpot) ? (
             <Pressable
-              onPress={() => void openMaps(pickupAddress(d.pickupPlace!.name, d.pickupPlace!.details))}
+              onPress={() => setDirectionsTo(pickupSpot)}
               hitSlop={10}
-              accessibilityRole="link"
-              accessibilityLabel={`Directions to ${d.pickupPlace.name}`}>
+              accessibilityRole="button"
+              accessibilityLabel={`Directions to ${pickupSpot.name}`}>
               <Text style={styles.change}>Directions</Text>
             </Pressable>
           ) : null}
@@ -213,6 +219,7 @@ export function DeliveryCard() {
 
       {pickup || served ? <Text style={styles.hint}>{statusLine(d)}</Text> : null}
       {d.error ? <Text style={styles.error}>{d.error}</Text> : null}
+      <DirectionsSheet to={directionsTo} onClose={() => setDirectionsTo(null)} />
     </View>
   );
 }

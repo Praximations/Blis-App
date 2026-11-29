@@ -1,23 +1,37 @@
-// One order: what was in it, where it stands, and "Order again".
+// One order: what was in it, where it stands, and "Order again". A pickup
+// order placed on this phone also says where and when to collect it, with
+// directions and the arrival alert.
 
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { shopToday } from '@/arrival/plan';
+import { isUpcoming, ticketOfOrder } from '@/arrival/tickets';
+import { ArrivalPrompt } from '@/components/ArrivalPrompt';
 import { Button } from '@/components/Button';
+import { DirectionsSheet } from '@/components/DirectionsSheet';
+import { PickupCard } from '@/components/PickupCard';
 import { EmptyState, ErrorState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
+import { config } from '@/config';
+import { dayLabels, dayNumber } from '@/delivery/days';
+import { placeOf } from '@/delivery/places';
 import { orderDate } from '@/lib/dates';
+import type { Destination } from '@/lib/directions';
 import { openWeb } from '@/lib/links';
 import { formatMoney } from '@/lib/money';
 import { getOrder, orderStatus } from '@/shopify/customer';
 import { imageUrl } from '@/shopify/storefront';
 import type { Money } from '@/shopify/types';
+import { useArrival } from '@/state/arrival';
 import { useAuth } from '@/state/auth';
 import { useCartStore } from '@/state/cart';
+import { useDelivery } from '@/state/delivery';
+import { usePickups } from '@/state/pickups';
 import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
 
 
@@ -34,6 +48,35 @@ export default function OrderScreen() {
   });
   const order = query.data;
   const tracking = order?.metafields?.find((m) => m?.key === 'tracking_url')?.value;
+
+  // A pickup order placed on this phone: where, when, and how to get there.
+  const pickups = usePickups();
+  const arrival = useArrival();
+  const delivery = useDelivery();
+  const [directionsTo, setDirectionsTo] = useState<Destination | null>(null);
+  /** The arrival question is open: ahead of the maps apps, or on its own. */
+  const [asking, setAsking] = useState<'directions' | 'alone' | null>(null);
+  useEffect(() => {
+    if (order) pickups.store.link([order]);
+  }, [order, pickups.store, pickups.ready]);
+  const ticket = ticketOfOrder(pickups.tickets, order?.id);
+  const place = ticket ? placeOf(delivery.rules, { name: ticket.place, details: ticket.details, locationId: ticket.locationId }) : null;
+  const upcoming = !!ticket && isUpcoming(ticket, shopToday(config.timeZone, new Date()));
+  const pickupTime = ticket ? dayNumber(ticket.date) : null;
+
+  const directions = () => {
+    if (!place) return;
+    // The first time, for a pickup still to come, the arrival question comes first.
+    // Only here is location ever asked for: a delivery order never gets this far.
+    if (upcoming && arrival.status === 'off' && !arrival.asked) setAsking('directions');
+    setDirectionsTo(place);
+  };
+  const answer = async (yes: boolean) => {
+    if (yes) await arrival.store.turnOn();
+    else arrival.store.decline();
+    // Whatever the answer, on to what was tapped for (the maps apps), or back to the order.
+    setAsking(null);
+  };
 
   const orderAgain = async () => {
     if (!order || again === 'adding') return;
@@ -74,6 +117,19 @@ export default function OrderScreen() {
               <Text variant="lede">Placed {orderDate(order.processedAt)}</Text>
             </View>
 
+            {ticket && place ? (
+              <PickupCard
+                place={place}
+                day={pickupTime === null ? ticket.date : dayLabels(pickupTime).label}
+                upcoming={upcoming}
+                arrival={arrival.status}
+                onDirections={directions}
+                onArrivalOn={() => setAsking('alone')}
+                onArrivalOff={() => arrival.store.turnOff()}
+                onSettings={() => arrival.store.openSettings()}
+              />
+            ) : null}
+
             <View style={styles.actions}>
               {tracking ? <Button label="Follow your driver" icon="navigation" wide onPress={() => void openWeb(tracking)} /> : null}
               <Button label="View order status" variant={tracking ? 'outline' : 'solid'} wide onPress={() => void openWeb(order.statusPageUrl)} />
@@ -113,13 +169,35 @@ export default function OrderScreen() {
 
             {order.shippingAddress?.formatted.length ? (
               <View style={styles.address}>
-                <Text variant="eyebrow">Delivery address</Text>
+                <Text variant="eyebrow">{ticket ? 'Address on the order' : 'Delivery address'}</Text>
                 <Text>{order.shippingAddress.formatted.join('\n')}</Text>
               </View>
             ) : null}
           </View>
         </ScrollView>
       )}
+      <DirectionsSheet
+        to={directionsTo}
+        question={
+          asking === 'directions' && place && order
+            ? { place: place.name, order: order.name, busy: arrival.busy, onYes: () => void answer(true), onNo: () => void answer(false) }
+            : null
+        }
+        onClose={() => {
+          // Closing the question is "Not now", and the maps apps follow; closing those closes the sheet.
+          if (asking === 'directions') void answer(false);
+          else setDirectionsTo(null);
+        }}
+      />
+      <ArrivalPrompt
+        visible={asking === 'alone' && !!place && !!order}
+        place={place?.name ?? ''}
+        order={order?.name ?? ''}
+        busy={arrival.busy}
+        onYes={() => void answer(true)}
+        onNo={() => void answer(false)}
+        onClose={() => setAsking(null)}
+      />
     </View>
   );
 }

@@ -13,16 +13,22 @@ import { DeliveryCard } from '@/components/DeliveryCard';
 import { Field } from '@/components/Field';
 import { EmptyState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
+import { linkPickupOrders } from '@/arrival/link';
+import { chosenDay, needsDelivery } from '@/delivery/select';
 import { openCheckout } from '@/lib/checkout';
 import { formatMoney } from '@/lib/money';
+import { useAuth } from '@/state/auth';
 import { useCart } from '@/state/cart';
 import { useDelivery } from '@/state/delivery';
+import { usePickups } from '@/state/pickups';
 import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
 
 export default function BasketScreen() {
   const insets = useSafeAreaInsets();
   const { cart, ready, pending, store, count } = useCart();
   const delivery = useDelivery();
+  const auth = useAuth();
+  const pickups = usePickups();
   const [checkingOut, setCheckingOut] = useState(false);
   const [placed, setPlaced] = useState(false);
   /** Checkout was opened: when the app is back in front, see what became of the basket. */
@@ -32,13 +38,16 @@ export default function BasketScreen() {
     if (!awaitingReturn.current) return;
     awaitingReturn.current = false;
     const basket = await store.refresh().catch(() => store.getState().cart);
+    // A pickup order is remembered on the phone (the order page's directions, the arrival alert).
+    pickups.store.settle(!basket);
     if (!basket) {
       // Shopify no longer has the cart: the order went through.
       await store.clear();
       delivery.store.afterOrder();
       setPlaced(true);
+      void linkPickupOrders(auth.store, pickups.store);
     }
-  }, [store, delivery.store]);
+  }, [store, delivery.store, pickups.store, auth.store]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -62,6 +71,9 @@ export default function BasketScreen() {
       if (!(await delivery.store.prepareCheckout())) return;
       const url = store.getState().cart?.checkoutUrl;
       if (!url) return;
+      // The day as it goes to checkout, if this basket has one and it is a pickup.
+      const choice = delivery.store.getState();
+      pickups.store.begin(needsDelivery(choice) ? chosenDay(choice, new Date()) : null);
       awaitingReturn.current = true;
       await openCheckout(url);
       // iOS: the sheet has closed. (Android comes back through AppState.)
