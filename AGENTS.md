@@ -39,6 +39,13 @@ store and release setup is in [docs/SETUP.md](docs/SETUP.md).
   screens with it; a new top-level screen goes inside that `Stack.Protected`
   unless it must be reachable signed out. The gate never closes a build
   that has no way to sign in.
+- **The car screen is off unless switched on, and off must mean
+  untouched** (docs/CAR.md): with `EXPO_PUBLIC_ANDROID_AUTO` and
+  `EXPO_PUBLIC_CARPLAY` empty, the native projects Expo generates and the
+  bundle carry nothing of the car library (`react-native.config.js`,
+  `metro.config.js`, `app.config.js`). The library is imported in
+  `src/car/screen.ts` only, never from a screen or component. What the car
+  shows is decided in `src/car/menu.ts` (pure).
 - Before committing: `npm run check` (typecheck, lint, tests). The tests in
   `tests/native/` render the real screens as an iPhone and as an Android
   phone against `fake-shop.ts`; a new screen or flow belongs there too.

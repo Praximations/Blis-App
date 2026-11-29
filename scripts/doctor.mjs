@@ -6,6 +6,7 @@
 //
 // It only reads. Values come from the environment, then .env.local, then .env.
 
+import car from './lib/car.cjs';
 import { checkShop, checkToken, discoverSignIn, looksLikeClientId, readSettings, request, storefront } from './lib/shop.mjs';
 
 const settings = readSettings();
@@ -127,6 +128,30 @@ if (reachable) {
         `Required${signInFirst ? ` (${setting}=required), on the web link too` : ' on phones; the web link keeps a "Look around first" button'}. Nobody gets into the app without signing in or creating an account. Apple sometimes asks shop apps to allow browsing without an account: ${setting}=optional does that (docs/SETUP.md, part 4).`,
       );
     }
+  }
+}
+
+// ─── 5. The car screen ──────────────────────────────────────────────────────
+
+{
+  const settings = car.carSettings();
+  for (const problem of settings.problems) fail('Car screen', problem, 'docs/CAR.md');
+  if (!settings.problems.length && !settings.androidAuto && !settings.carPlay) {
+    ok('Car screen', 'Off (Android Auto and CarPlay): the app is built without it. docs/CAR.md says what each needs before it can be turned on.');
+  }
+  if (settings.androidAuto) {
+    warn(
+      'Android Auto',
+      'On: Android builds carry a car screen (a "point of interest" app). Google reviews it once Android Auto is added as a form factor in Play Console.',
+      'A build with this on has not been compiled or tried in a car from this project: do that first (docs/CAR.md, "What has not been tried").',
+    );
+  }
+  if (settings.carPlay) {
+    warn(
+      'CarPlay',
+      `On (${settings.carPlay}): iPhone builds need Apple's ${settings.carPlayEntitlement} entitlement in the signing profile, and Xcode 27. Without the entitlement the build can't be signed.`,
+      'A build with this on has not been compiled or tried from this project, and it changes how the phone app starts: test the phone app again too (docs/CAR.md).',
+    );
   }
 }
 

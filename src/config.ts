@@ -52,6 +52,15 @@ export const config = {
    * locks people out of a shop they have no way to sign in to.
    */
   signInFirst: signInFirstFrom(process.env.EXPO_PUBLIC_SIGN_IN_FIRST, Platform.OS === 'web'),
+  /**
+   * The car screen (docs/CAR.md): Android Auto and CarPlay, each off unless
+   * its switch is on. The same two settings decide at build time whether the
+   * car library is built into the app at all (scripts/lib/car.cjs).
+   */
+  car: {
+    androidAuto: env(process.env.EXPO_PUBLIC_ANDROID_AUTO).toLowerCase() === 'on',
+    carPlay: ['driving-task', 'quick-ordering'].includes(env(process.env.EXPO_PUBLIC_CARPLAY).toLowerCase()),
+  },
   /** Numeric shop id: the app's sign-in callback is shop.<id>.app://callback. */
   shopId: env(process.env.EXPO_PUBLIC_SHOPIFY_SHOP_ID, '95581405551'),
   /** The delivery app's proxy path on the storefront. */

@@ -99,6 +99,17 @@ Apple sometimes turns down shop apps that demand an account before
 browsing; if that happens, `optional` is the answer and needs no other
 change. More in [docs/SETUP.md](docs/SETUP.md), part 4.
 
+## The car screen (Android Auto, CarPlay)
+
+The app is prepared for both and both are switched off. Neither Apple nor
+Google lets shops onto a car's screen as such, so it is a small companion:
+your order, the pickup place with directions, and "Order again" (checkout
+stays on the phone). Android Auto can be turned on and tried with one line
+in `.env`; CarPlay needs Apple's permission first, which Apple's own rules
+make unlikely for a shop. Neither has been built or run in a car yet.
+[docs/CAR.md](docs/CAR.md) has the rules, the steps and the open points.
+With the switches off the app is built exactly as it was without it.
+
 ## Check it
 
 ```bash
@@ -111,7 +122,8 @@ That runs the typecheck, the linter and the tests (`tests/`):
   attributes, the delivery choice with and without the Blis Delivery app,
   the basket (sold out, short stock, order of changes), the sign-in session
   (renewal, expiry, who was here before), when the sign-in page comes first,
-  nutrition labels and the small helpers;
+  nutrition labels, the car screen (what it shows, "Order again", the
+  switches and what they change in the native build) and the small helpers;
 - **iphone** and **android** (`tests/native/`): the real screens, rendered
   as a phone renders them, against a stand-in for Shopify (`fake-shop.ts`):
   the sign-in page first, signing in and out, "Look around first", then
@@ -137,14 +149,18 @@ src/
   delivery/      rules, days and cut-offs, the Blis Delivery app, cart attributes
   state/         the basket, the delivery choice, the session, favourites;
                  gate.ts decides whether the sign-in page comes first
+  car/           the car screen (Android Auto, CarPlay), off unless switched on
   theme/         colours, type and radii from the website's theme
   lib/           money, HTML, links, storage
   config.ts      which store (EXPO_PUBLIC_* variables)
 tests/
 scripts/setup.mjs    guided setup (npm run setup)
 scripts/doctor.mjs   "is it set up?" (npm run doctor)
+index.js         where the app starts (the car's hooks, then the app)
 app.json, app.config.js   name, icon, identifiers; the sign-in address from the shop id
+plugins/with-car.js, react-native.config.js, metro.config.js   the car screen's build settings
 docs/SETUP.md    Shopify admin, building and releasing
+docs/CAR.md      Android Auto and CarPlay
 ```
 
 ### Delivery, in short

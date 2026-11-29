@@ -271,4 +271,6 @@ change afterwards.
 - **Delivery days or ZIP codes change**: nothing to do once the Blis
   Delivery app's rules are readable (part 2); otherwise update
   `src/delivery/bundled-rules.ts` and release a new version.
+- **Android Auto and CarPlay**: prepared and switched off. What each needs,
+  and how to turn it on, is in [CAR.md](CAR.md).
 - **Something looks wrong**: `npm run doctor` first.
