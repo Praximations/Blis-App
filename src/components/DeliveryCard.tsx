@@ -1,6 +1,7 @@
-// The delivery choice in the basket, as on the website: Delivery or Pickup,
-// a ZIP check, then the next days as pills. Checkout stays closed until a
-// day (and a time, when the delivery app books windows) is chosen.
+// Where the basket is going, as on the website: Delivery or Pickup, a ZIP
+// check, then the next days as pills and the driver's tip. An address
+// outside the delivery areas is shipped to, when everything in the basket
+// can be. Checkout stays closed until this is settled.
 
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
@@ -14,6 +15,7 @@ import { colors, fonts, radius } from '@/theme/tokens';
 
 import { tap } from './Button';
 import { DirectionsSheet } from './DirectionsSheet';
+import { DriverTip } from './DriverTip';
 import { Field } from './Field';
 import { Text } from './Text';
 
@@ -39,11 +41,12 @@ export function DeliveryCard() {
   const check = async () => {
     if (!query.trim() || d.checking) return;
     tap();
-    const served = await store.check(query);
-    if (served) setEditing(false);
+    const answer = await store.check(query);
+    if (answer !== null) setEditing(false);
   };
 
   const served = choice.eligible === true && !editing;
+  const shipped = d.shipping && !editing;
 
   return (
     <View style={styles.card}>
@@ -96,26 +99,31 @@ export function DeliveryCard() {
         <>
           <View style={styles.summary}>
             <View style={styles.tile}>
-              <Feather name="truck" size={18} color={colors.gold500} />
+              <Feather name={shipped ? 'package' : 'truck'} size={18} color={colors.gold500} />
             </View>
             <View style={styles.summaryWords}>
-              <Text style={styles.title}>Delivery</Text>
+              {served || shipped ? <Text style={styles.over}>{shipped ? 'Shipping to' : 'Delivering to'}</Text> : null}
+              <Text style={styles.title}>
+                {served ? [choice.area, choice.zip].filter(Boolean).join(' ') : shipped ? choice.query : 'Where is it going?'}
+              </Text>
               <Text style={styles.sub}>
                 {served
-                  ? `To ${[choice.area, choice.zip].filter(Boolean).join(' ')}`
-                  : d.deliveryDays
-                    ? `We deliver ${d.deliveryDays}.`
-                    : 'By our own drivers.'}
+                  ? d.fee
+                    ? `Outside delivery zone: ${d.fee}`
+                    : 'By our own drivers.'
+                  : shipped
+                    ? "Outside our delivery area, so we'll ship it."
+                    : 'Your ZIP code shows your delivery days.'}
               </Text>
             </View>
-            {served ? (
+            {served || shipped ? (
               <Pressable onPress={() => setEditing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Change the delivery address">
                 <Text style={styles.change}>Change</Text>
               </Pressable>
             ) : null}
           </View>
 
-          {served ? null : (
+          {served || shipped ? null : (
             <>
               <View style={styles.form}>
                 <Field
@@ -140,26 +148,35 @@ export function DeliveryCard() {
                   {d.checking ? <ActivityIndicator size="small" color={colors.white} /> : <Text style={styles.checkText}>Check</Text>}
                 </Pressable>
               </View>
-              {choice.eligible === false ? (
+              {choice.eligible === false && !d.shipping ? (
                 <View style={styles.notServed}>
-                  <Text style={styles.error}>Home delivery is not available for {choice.query} yet.</Text>
-                  {d.hasPickup ? (
-                    <Pressable onPress={() => store.chooseMethod('pickup')} hitSlop={8} accessibilityRole="button">
-                      <Text style={styles.change}>Pick up instead</Text>
-                    </Pressable>
-                  ) : null}
+                  <Text style={styles.error}>
+                    {d.needsZip
+                      ? 'Please enter your 5-digit ZIP code.'
+                      : d.shippingUnknown
+                        ? "We couldn't check whether your basket can be shipped there."
+                        : `Home delivery is not available for ${choice.query} yet.`}
+                  </Text>
+                  <View style={styles.ways}>
+                    {d.shippingUnknown ? (
+                      <Pressable onPress={() => void store.askAgain()} hitSlop={8} accessibilityRole="button">
+                        <Text style={styles.change}>Try again</Text>
+                      </Pressable>
+                    ) : null}
+                    {d.hasPickup && !d.needsZip ? (
+                      <Pressable onPress={() => store.chooseMethod('pickup')} hitSlop={8} accessibilityRole="button">
+                        <Text style={styles.change}>Pick up instead</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
-              ) : choice.eligible === null ? (
-                <Text style={styles.hint}>
-                  Your basket has items we deliver locally. Check your ZIP code, then pick a day to check out.
-                </Text>
               ) : null}
             </>
           )}
         </>
       )}
 
-      {d.limitNote ? (
+      {d.limitNote && !d.shipping ? (
         <View style={styles.note}>
           <Text style={styles.noteText}>{d.limitNote}</Text>
         </View>
@@ -195,30 +212,17 @@ export function DeliveryCard() {
         </>
       ) : null}
 
-      {d.day?.windows.length ? (
-        <View style={styles.windows} accessibilityRole="radiogroup" accessibilityLabel="Time">
-          {d.day.windows.map((slot) => {
-            const on = slot.key === choice.window;
-            return (
-              <Pressable
-                key={slot.key}
-                onPress={() => {
-                  tap();
-                  store.chooseWindow(slot.key);
-                }}
-                accessibilityRole="radio"
-                accessibilityLabel={slot.label}
-                accessibilityState={{ selected: on }}
-                style={[styles.window, on ? styles.windowOn : null]}>
-                <Text style={[styles.windowText, on ? styles.windowTextOn : null]}>{slot.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
       {pickup || served ? <Text style={styles.hint}>{statusLine(d)}</Text> : null}
       {d.error ? <Text style={styles.error}>{d.error}</Text> : null}
+      {d.feeFailed ? (
+        <View style={styles.notServed}>
+          <Text style={styles.error}>We couldn&apos;t save the delivery fee.</Text>
+          <Pressable onPress={() => void store.settleExtras()} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.change}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {d.canTip ? <DriverTip /> : null}
       <DirectionsSheet to={directionsTo} onClose={() => setDirectionsTo(null)} />
     </View>
   );
@@ -234,8 +238,6 @@ function statusLine(d: ReturnType<typeof useDelivery>): string {
         : 'No pickup days are open right now. Please check back soon.';
     case 'day':
       return pickup ? 'Choose your pickup day to check out.' : 'Choose your delivery day to check out.';
-    case 'time':
-      return 'Choose a time to check out.';
     case '':
       return d.day?.cutoffLabel ? `Order by ${d.day.cutoffLabel} for ${d.day.weekday}.` : '';
     default:
@@ -275,6 +277,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   summaryWords: { flex: 1, gap: 1 },
+  over: { fontFamily: fonts.text, fontSize: 12, lineHeight: 16, color: colors.ink600 },
   title: { fontFamily: fonts.textMedium, fontSize: 16, lineHeight: 21, color: colors.ink900 },
   sub: { fontFamily: fonts.text, fontSize: 12.5, lineHeight: 17, color: colors.ink900, opacity: 0.7 },
   change: { fontFamily: fonts.label, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: colors.gold700 },
@@ -293,6 +296,7 @@ const styles = StyleSheet.create({
   off: { opacity: 0.45 },
   checkText: { fontFamily: fonts.labelBold, fontSize: 12, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.white },
   notServed: { gap: 8, alignItems: 'flex-start' },
+  ways: { flexDirection: 'row', gap: 20 },
   hint: { fontFamily: fonts.text, fontSize: 12.5, lineHeight: 18, color: colors.ink600 },
   error: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.red },
   note: { backgroundColor: colors.gold100, borderRadius: radius.md, paddingVertical: 9, paddingHorizontal: 12 },
@@ -316,18 +320,4 @@ const styles = StyleSheet.create({
   pillDayOn: { fontFamily: fonts.label, color: colors.gold700 },
   pillDate: { fontFamily: fonts.text, fontSize: 11, lineHeight: 14, color: colors.ink600 },
   more: { alignSelf: 'center', paddingVertical: 2 },
-  windows: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  window: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.linen400,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  windowOn: { backgroundColor: colors.gold500, borderColor: colors.gold500 },
-  windowText: { fontFamily: fonts.label, fontSize: 13, color: colors.ink900 },
-  windowTextOn: { color: colors.white },
 });

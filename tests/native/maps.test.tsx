@@ -53,7 +53,9 @@ jest.mock('@/arrival/phone', () => ({
 
 jest.mock('@/shopify/customer', () => ({
   ...jest.requireActual('@/shopify/customer'),
-  signInAvailable: true,
+  signInWay: () => 'app',
+  prepareSignIn: jest.fn(async () => undefined),
+  subscribeToNews: jest.fn(async () => undefined),
   signIn: jest.fn(),
   signOut: jest.fn(async () => undefined),
   getCustomer: jest.fn(),
@@ -84,7 +86,7 @@ const anOrder = (number: number) => ({
 const pickupOrder = anOrder(1042);
 const deliveryOrder = anOrder(1037);
 
-const SWANK = 'Swank%20Farmers%20Market%2C%2014311%20North%20Road%2C%20Loxahatchee%20Groves';
+const SWANK = 'Swank%20Farmers%20Market%2C%2014311%20North%20Road%2C%20Loxahatchee%20Groves%2C%2033470';
 const press = (node: Parameters<typeof fireEvent.press>[0]) => act(async () => fireEvent.press(node));
 const openOrder = (id: string) => act(async () => router.push({ pathname: '/orders/[id]', params: { id } }));
 
@@ -104,7 +106,7 @@ beforeAll(async () => {
         placedAt: Date.now() - 3_500_000,
         date: pickupDate,
         place: 'Swank Farmers Market',
-        details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves',
+        details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves, 33470',
         locationId: '',
         orderId: pickupOrder.id,
         orderName: pickupOrder.name,
@@ -127,7 +129,7 @@ it(`a pickup order: Directions asks about arrival alerts first, once, and works 
   await waitFor(() => expect(screen.getByTestId('pickup-card')).toBeTruthy(), wait);
   expect(screen.getByText('Order #1042')).toBeTruthy();
   expect(screen.getByText('Swank Farmers Market')).toBeTruthy();
-  expect(screen.getByText('14311 North Road, Loxahatchee Groves')).toBeTruthy();
+  expect(screen.getByText('14311 North Road, Loxahatchee Groves, 33470')).toBeTruthy();
   expect(screen.getByText('Tell me when I arrive')).toBeTruthy();
 
   // Directions: the question first, in plain words, with what the stores require said.

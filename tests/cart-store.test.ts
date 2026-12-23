@@ -8,7 +8,7 @@ import { CartStore } from '@/state/cart';
 import { cartWith, line } from './helpers';
 
 jest.mock('@/shopify/cart');
-jest.mock('@/lib/storage', () => ({ keys: { cartId: 'cart' }, readJSON: jest.fn(), writeJSON: jest.fn() }));
+jest.mock('@/lib/storage', () => ({ keys: { cartId: 'cart', mobile: 'mobile' }, readJSON: jest.fn(), writeJSON: jest.fn() }));
 
 /** What the phone has saved. */
 const saved = new Map<string, unknown>();
@@ -38,6 +38,7 @@ beforeEach(async () => {
     else saved.set(key, value);
   });
   await storage.writeJSON('cart', null);
+  await storage.writeJSON('mobile', null);
 });
 
 describe('starting', () => {
@@ -319,5 +320,68 @@ describe('after checkout', () => {
     shopify.createCart.mockResolvedValue(withId(cartWith([milk]), 'cart-2'));
     await store.add(MILK);
     expect(store.getState().cart?.id).toBe('cart-2');
+  });
+});
+
+describe('the tip and the fee', () => {
+  const tip = (quantity: number) => line({ variantId: '88', quantity, title: 'Driver tip', handle: 'driver-tip' });
+  const started = async () => {
+    shopify.createCart.mockResolvedValue(withId(cartWith([honey]), 'cart-1'));
+    const store = new CartStore();
+    await store.add(HONEY);
+    return store;
+  };
+
+  it('are put in, changed and taken out by amount', async () => {
+    const store = await started();
+    shopify.addLines.mockResolvedValue(withId(cartWith([honey, tip(5)]), 'cart-1'));
+    await store.setExtra('driver-tip', 5, 'variant-tip');
+    expect(shopify.addLines).toHaveBeenCalledWith('cart-1', [{ merchandiseId: 'variant-tip', quantity: 5 }]);
+    // The same again asks for nothing.
+    await store.setExtra('driver-tip', 5, 'variant-tip');
+    expect(shopify.addLines).toHaveBeenCalledTimes(1);
+    shopify.updateLines.mockResolvedValue(withId(cartWith([honey, tip(8)]), 'cart-1'));
+    await store.setExtra('driver-tip', 8, 'variant-tip');
+    expect(shopify.updateLines).toHaveBeenCalledWith('cart-1', [{ id: tip(5).id, quantity: 8 }]);
+    shopify.removeLines.mockResolvedValue(withId(cartWith([honey]), 'cart-1'));
+    await store.setExtra('driver-tip', 0);
+    expect(shopify.removeLines).toHaveBeenCalledWith('cart-1', [tip(8).id]);
+  });
+
+  it("don't wipe a remark the customer should read, nor make one", async () => {
+    shopify.createCart.mockResolvedValue(withId(cartWith([{ ...honey, quantity: 10 }]), 'cart-1'));
+    shopify.warningsFor.mockReturnValueOnce([notEnough(honey)]);
+    const store = new CartStore();
+    await store.add(HONEY, 12);
+    expect(store.getState().error).toBe('Only 10 of Truffle Honey are available.');
+    shopify.addLines.mockRejectedValue(new StorefrontError('Nope'));
+    await expect(store.setExtra('driver-tip', 5, 'variant-tip')).rejects.toThrow('Nope');
+    expect(store.getState().error).toBe('Only 10 of Truffle Honey are available.');
+  });
+});
+
+describe('the mobile number', () => {
+  it('goes on the basket there is, and on the next one', async () => {
+    shopify.createCart.mockResolvedValue(withId(cartWith([honey], [{ key: '_source', value: 'app' }]), 'cart-1'));
+    const store = new CartStore();
+    await store.add(HONEY);
+    shopify.setAttributes.mockImplementation(async (id, attributes) => withId(cartWith([honey], attributes), id));
+    await store.setMobile('(561) 555-0123');
+    expect(shopify.setAttributes).toHaveBeenLastCalledWith('cart-1', [
+      { key: '_source', value: 'app' },
+      { key: 'Mobile', value: '(561) 555-0123' },
+    ]);
+
+    // The app opens again, with a new basket.
+    const later = new CartStore();
+    saved.delete('cart');
+    later.start();
+    await settle();
+    await later.add(HONEY);
+    expect(shopify.createCart.mock.lastCall?.[1]).toEqual(expect.arrayContaining([{ key: 'Mobile', value: '(561) 555-0123' }]));
+    // Signing out takes it off.
+    await later.setMobile(null);
+    expect(shopify.setAttributes).toHaveBeenLastCalledWith('cart-1', [{ key: '_source', value: 'app' }]);
+    expect(saved.has('mobile')).toBe(false);
   });
 });

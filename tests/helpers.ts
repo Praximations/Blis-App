@@ -11,9 +11,11 @@ export function line(options: {
   title?: string;
   productType?: string;
   tags?: string[];
-  localOnly?: boolean;
+  /** undefined: not asked for (no Storefront token). */
+  localOnly?: boolean | 'unknown';
+  handle?: string;
 }): CartLine {
-  const { productId = '1', variantId = '2', quantity = 1, title = 'Product', productType = 'Pantry', tags = [], localOnly = false } = options;
+  const { productId = '1', variantId = '2', quantity = 1, title = 'Product', productType = 'Pantry', tags = [], localOnly = false, handle } = options;
   return {
     id: `gid://shopify/CartLine/${variantId}`,
     quantity,
@@ -27,11 +29,11 @@ export function line(options: {
       selectedOptions: [],
       product: {
         id: `gid://shopify/Product/${productId}`,
-        handle: title.toLowerCase().replace(/\s+/g, '-'),
+        handle: handle ?? title.toLowerCase().replace(/\s+/g, '-'),
         title,
         productType,
         tags,
-        localDeliveryOnly: localOnly ? { value: 'true' } : null,
+        localDeliveryOnly: localOnly === 'unknown' ? undefined : localOnly ? { value: 'true' } : null,
         featuredImage: null,
       },
     },

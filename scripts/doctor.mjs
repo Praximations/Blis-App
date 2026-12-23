@@ -40,7 +40,7 @@ if (!reachable) {
 } else if (!token) {
   warn(
     'Storefront token',
-    "Not set. The app can't tell which products are \"Local delivery only\", so a basket of fresh food would reach checkout without a delivery day.",
+    "Not set. The app can't tell which products are \"Local delivery only\", so it relies on the Blis Delivery app for that; whenever that doesn't answer, customers outside the delivery areas can't check out.",
     'Needed before release. The quickest way: npm run setup',
   );
 } else {
@@ -94,14 +94,43 @@ if (reachable) {
   const isJson = (proxy.headers.get('content-type') ?? '').includes('json');
   const config = proxy.ok && isJson ? await proxy.json().catch(() => null) : null;
   if (config?.methods) {
-    ok('Blis Delivery app', `Answering: ${config.methods.join(', ')}; ${config.pickupLocations?.length ?? 0} pickup place(s). Days, time windows and holds come from it.`);
+    ok('Blis Delivery app', `Answering: ${config.methods.join(', ')}; ${config.pickupLocations?.length ?? 0} pickup place(s). Days, holds and what can't be shipped come from it.`);
   } else {
     warn(
       'Blis Delivery app',
-      `Not answering at ${proxyPath} (${proxy.status || 'no answer'}). The app works out delivery days from the rules instead; no time windows, no capacity holds.`,
+      `Not answering at ${proxyPath} (${proxy.status || 'no answer'}). The app works out delivery days from the rules instead; no capacity holds.`,
       'Nothing to do in this app: it starts using the Blis Delivery app by itself once that is installed on the shop.',
     );
   }
+}
+
+// ─── The two products the basket adds by itself, and Home's photos ──────────
+
+if (reachable) {
+  // The same handles as src/delivery/extras.ts, seen with the app's own token.
+  const extras = await storefront(
+    settings,
+    '{ fee: product(handle: "outside-delivery-zone") { ...E } tip: product(handle: "driver-tip") { ...E } } fragment E on Product { variants(first: 1) { nodes { availableForSale price { amount } } } }',
+    tokenWorks ? token : '',
+  );
+  const variantOf = (product) => product?.variants?.nodes?.[0];
+  const publish = 'Products > the product > Sales channels: include it in the Headless storefront, and keep it active and in stock (or not tracked).';
+  const fee = variantOf(extras.data?.fee);
+  if (!extras.data) warn('The $15 fee and the driver tip', "The shop didn't answer when asked about them.", 'Run npm run doctor again.');
+  else if (fee?.availableForSale) ok('Outside delivery zone', `$${Number(fee.price.amount)} for North Broward addresses, added by the basket itself.`);
+  else fail('Outside delivery zone', 'The app can\'t add the product "outside-delivery-zone": North Broward addresses would be delivered without the fee.', publish);
+  const tip = variantOf(extras.data?.tip);
+  if (!extras.data) {
+    // Said above.
+  } else if (tip?.availableForSale && Number(tip.price.amount) === 1) ok('Driver tip', 'The basket offers $3, $5, $8 or another amount.');
+  else if (tip?.availableForSale) fail('Driver tip', `The product "driver-tip" costs $${tip.price.amount}; it must be $1, because a $5 tip is five of them.`, 'Products > Driver tip: set the price back to $1.');
+  else warn('Driver tip', 'The app can\'t add the product "driver-tip", so the basket doesn\'t ask for a tip.', publish);
+
+  const names = [...fs.readFileSync(path.join(root, 'src/theme/photos.ts'), 'utf8').matchAll(/'(blis-table-[\w-]+\.webp)'/g)].map(([, name]) => name);
+  const answers = await Promise.all(names.map((name) => request(`${store}/cdn/shop/files/${name}?width=100`)));
+  const gone = names.filter((_, i) => answers[i].status === 404);
+  if (gone.length) warn("Home's photos", `${gone.length} of ${names.length} are no longer in the shop's Files: ${gone.join(', ')}. On those days Home shows the photo shipped in the app.`, "Put the website's current ones in HOME_TABLES (src/theme/photos.ts).");
+  else ok("Home's photos", `All ${names.length} are there, one a day, the same as on the website.`);
 }
 
 // ─── 4. Signing in ──────────────────────────────────────────────────────────
@@ -115,7 +144,7 @@ if (reachable) {
   } else if (!clientId) {
     warn(
       'Sign-in',
-      'No client id. The Account tab opens the website instead of signing in inside the app, and the app opens on Home: the sign-in page only comes first once people can sign in.',
+      "No client id. The sign-in page opens the website's sign-in instead and then lets people into the shop; the app doesn't know who they are, so no orders and no \"Welcome back\" in it.",
       `npm run setup. The callback address to enter in Shopify is shop.${shopId}.app://callback`,
     );
   } else if (!looksLikeClientId(clientId)) {

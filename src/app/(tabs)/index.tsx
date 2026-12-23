@@ -16,19 +16,17 @@ import { Text } from '@/components/Text';
 import { config } from '@/config';
 import { shopClock } from '@/delivery/days';
 import { openWeb } from '@/lib/links';
-import { getCollection, getProductsById, getRecommendations } from '@/shopify/catalog';
+import { getCollection, getProductsById, getRecommendations, soldOutLast } from '@/shopify/catalog';
 import { getSections, type Section } from '@/shopify/sections';
 import { imageUrl } from '@/shopify/storefront';
 import { useShelf } from '@/state/shelf';
-import { logoHorizontal, sectionPhoto } from '@/theme/photos';
+import { HOME_TABLES, homeTable, logoHorizontal, sectionPhoto } from '@/theme/photos';
 import { colors, fonts, gutter, maxWidth, radius, toneFor } from '@/theme/tokens';
 
-// The terrace photos the website's hero shows, one a day.
-const HERO_SCENES = ['terrace-white-balsamic.webp', 'terrace-greek-pantry.webp', 'terrace-dark-balsamic.webp'];
-
+/** The photo the website's homepage shows today (heroDayState in its blis-theme.js). */
 function heroPhoto(): string {
   const day = Math.floor(shopClock(config.timeZone, new Date()).today / 86_400_000);
-  return `${config.storeUrl}/cdn/shop/files/${HERO_SCENES[day % HERO_SCENES.length]}`;
+  return `${config.storeUrl}/cdn/shop/files/${HOME_TABLES[day % HOME_TABLES.length]}`;
 }
 
 export default function HomeScreen() {
@@ -56,16 +54,14 @@ export default function HomeScreen() {
     enabled: shelf.ready && viewedIds.length >= 2,
     placeholderData: (previous) => previous,
   });
-  const meats = useQuery({
-    queryKey: ['home-meats'],
-    queryFn: async () => (await getCollection({ handle: 'meats-seafood', first: 10 }))?.products.nodes ?? [],
-  });
 
+  const [photoFailed, setPhotoFailed] = useState(false);
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([sections.refetch(), recommended.refetch(), meats.refetch()]);
+    setPhotoFailed(false);
+    await Promise.all([sections.refetch(), recommended.refetch()]);
     setRefreshing(false);
-  }, [sections, recommended, meats]);
+  }, [sections, recommended]);
 
   const open = sections.data?.filter((s) => !s.empty) ?? [];
   const soon = sections.data?.filter((s) => s.empty) ?? [];
@@ -80,7 +76,15 @@ export default function HomeScreen() {
         <Image source={logoHorizontal} alt="Blis Farms" contentFit="contain" style={styles.logo} />
 
         <View style={styles.hero}>
-          <Image source={{ uri: imageUrl(heroPhoto(), 1200) }} alt="" contentFit="cover" transition={250} style={styles.heroPhoto} />
+          <Image
+            source={photoFailed ? homeTable : { uri: imageUrl(heroPhoto(), 1200) }}
+            alt=""
+            contentFit="cover"
+            transition={250}
+            onError={() => setPhotoFailed(true)}
+            style={styles.heroPhoto}
+            testID="home-photo"
+          />
           <Text variant="display" accessibilityRole="header">
             Food with a story
           </Text>
@@ -117,7 +121,7 @@ export default function HomeScreen() {
         {recommended.data?.length ? (
           <View style={styles.block}>
             <SectionHeader title="Recommended for you" />
-            <ProductRail products={recommended.data} />
+            <ProductRail products={soldOutLast(recommended.data)} />
           </View>
         ) : null}
 
@@ -145,22 +149,6 @@ export default function HomeScreen() {
             <Button label="Learn more about TruOlive" size="sm" variant="ghost" onPress={() => void openWeb('/pages/olive-oil')} />
           </View>
         </View>
-
-        {meats.data?.length ? (
-          <View style={styles.block}>
-            <SectionHeader
-              eyebrow="Ranch-direct beef"
-              title="Exceptional cuts from farms we know."
-              action="Browse"
-              onAction={() => router.push({ pathname: '/collections/[handle]', params: { handle: 'meats-seafood' } })}
-            />
-            <Text style={styles.blockText}>
-              Grass-fed Angus from two Florida ranches, citrus-fed Wagyu from Queensland and Creekstone Prime Black
-              Angus, each cut to order.
-            </Text>
-            <ProductRail products={meats.data} />
-          </View>
-        ) : null}
 
         <View style={styles.nurtures}>
           <Text variant="heading" accessibilityRole="header">
@@ -230,9 +218,8 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth, alignSelf: 'center', gap: 38 },
   logo: { height: 40, width: 130, alignSelf: 'center' },
   hero: { paddingHorizontal: gutter, gap: 14, marginTop: -22 },
-  heroPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.xl, backgroundColor: colors.linen200, marginBottom: 6 },
+  heroPhoto: { width: '100%', aspectRatio: 3 / 2, borderRadius: radius.xl, backgroundColor: colors.linen200, marginBottom: 6 },
   block: {},
-  blockText: { paddingHorizontal: gutter, marginTop: -4, marginBottom: 16 },
   tiles: { paddingHorizontal: gutter, gap: 12 },
   tile: { width: 122, gap: 8 },
   pressed: { opacity: 0.8 },

@@ -1,5 +1,7 @@
-// The delivery choice: where to (a ZIP code in a delivery area, or a pickup
-// place), which day and, when the delivery app books time windows, when.
+// The delivery choice: where to (a ZIP code in a delivery area, a pickup
+// place, or an address outside the areas, which is shipped to) and which
+// day. With it go the two lines that follow from it: the outside delivery
+// zone fee, and the driver tip.
 // It follows the website's basket (Blis repo, assets/blis-theme.js,
 // createDeliveryStore): the Blis Delivery app answers the open days when it
 // can be reached, the rules on the phone otherwise; the choice is written
@@ -16,6 +18,8 @@ import {
   lineRefs,
   localOnlyLines,
   mergeAttributes,
+  orderRules,
+  shippingKnown,
 } from '@/delivery/basket';
 import { BUNDLED_RULES } from '@/delivery/bundled-rules';
 import {
@@ -23,9 +27,11 @@ import {
   deliveryDaysText,
   limitText,
   matchArea,
+  orderRulesText,
   pickupSlots,
   slotsFor,
 } from '@/delivery/days';
+import { extraLine, FEE_HANDLE, MAX_TIP, TIP_HANDLE } from '@/delivery/extras';
 import { cachedRules, fetchPublishedRules } from '@/delivery/rules';
 import * as select from '@/delivery/select';
 import type { DeliveryState } from '@/delivery/select';
@@ -33,9 +39,10 @@ import {
   EMPTY_CHOICE,
   type DeliveryChoice,
   type DeliveryDay,
-  type TimeWindow,
 } from '@/delivery/types';
+import { formatMoney } from '@/lib/money';
 import { keys, readJSON, writeJSON } from '@/lib/storage';
+import { getExtras } from '@/shopify/extras';
 import type { Cart } from '@/shopify/types';
 
 import type { CartStore } from './cart';
@@ -49,7 +56,11 @@ const MESSAGES = {
   save: 'We could not save your delivery date. Please try checkout again.',
   full: 'That day just filled up. Please choose another.',
   gone: 'That day is no longer available. Please choose again.',
+  tip: 'The tip could not be changed. Please try again.',
 };
+
+/** Can everything in the basket be shipped, by the app's answer? */
+const ships = (answer: app.AppAvailability) => answer.localOnly.length === 0 && answer.methods.includes('SHIPPING');
 
 /** How often the delivery app is looked for again while it doesn't answer. */
 const APP_RETRY_MS = 5 * 60_000;
@@ -65,11 +76,17 @@ export class DeliveryStore {
     hold: null,
     lines: '',
     limits: [],
+    orderRules: [],
     mode: 'general',
     localOnly: false,
-    appLocalOnly: false,
+    shippingKnown: false,
+    appShips: null,
     appDelivery: null,
     appPickup: null,
+    extras: null,
+    feeInBasket: 0,
+    tip: 0,
+    feeFailed: false,
     checking: false,
     error: '',
   };
@@ -77,6 +94,9 @@ export class DeliveryStore {
   private started = false;
   private appAskedAt = 0;
   private appSeq = 0;
+  /** The question to the app on its way, so checkout can wait for the answer. */
+  private asking: Promise<void> | null = null;
+  private settling: Promise<void> | null = null;
   private holdKey = '';
   private holdPending: Promise<void> | null = null;
   private syncVersion = 0;
@@ -129,7 +149,17 @@ export class DeliveryStore {
         this.recheck();
       });
       void this.findApp();
+      void this.findExtras();
     })();
+  }
+
+  /** Looks up the fee's and the tip's products, once. */
+  private async findExtras() {
+    if (this.state.extras) return;
+    const extras = await getExtras().catch(() => null);
+    if (!extras) return;
+    this.set({ extras });
+    void this.settleExtras();
   }
 
   /** Looks for the delivery app (again, when it didn't answer a while ago). */
@@ -161,10 +191,6 @@ export class DeliveryStore {
     return select.chosenDay(this.state, this.now());
   }
 
-  chosenWindow(day = this.chosenDay()): TimeWindow | null {
-    return select.chosenWindow(this.state, day);
-  }
-
   needs(): select.Needs {
     return select.needs(this.state, this.now());
   }
@@ -183,37 +209,114 @@ export class DeliveryStore {
     const lines = lineRefs(cart);
     const limits = dayLimits(cart, s.rules.dayTagPrefix);
     const mode = cutoffMode(cart, s.rules.ownCutoffMatch);
-    const localOnly = localOnlyLines(cart).length > 0;
+    const patch = {
+      lines,
+      limits,
+      mode,
+      orderRules: orderRules(cart),
+      localOnly: localOnlyLines(cart).length > 0,
+      shippingKnown: shippingKnown(cart),
+    };
     const linesChanged = lines !== s.lines;
-    const changed =
-      linesChanged || mode !== s.mode || localOnly !== s.localOnly || JSON.stringify(limits) !== JSON.stringify(s.limits);
-    if (changed) this.set({ lines, limits, mode, localOnly, appLocalOnly: lines ? s.appLocalOnly : false });
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).some((k) => JSON.stringify(patch[k]) !== JSON.stringify(s[k]));
+    const feeInBasket = extraLine(cart, FEE_HANDLE)?.quantity ?? 0;
+    const tip = extraLine(cart, TIP_HANDLE)?.quantity ?? 0;
+    if (changed || feeInBasket !== s.feeInBasket || tip !== s.tip) {
+      // (What the app said about the lines before stands until it answers for these.)
+      this.set({ ...patch, feeInBasket, tip, appShips: lines ? s.appShips : null });
+    }
     if (linesChanged) void this.refreshApp();
 
     if (!cart) return;
+    void this.settleExtras();
     if (!this.needsDelivery) {
-      // Nothing left that needs a day: take the choice off the cart.
-      const none = deliveryAttributes(null, s.choice, null, null);
+      // Nothing left that is going anywhere: take the choice off the cart.
+      const none = deliveryAttributes(null, s.choice, null);
       if (!attributesMatch(cart.attributes, none)) void this.syncCart();
       return;
     }
     if (changed && this.ensureDate()) void this.syncCart();
-    else if (changed) void this.holdChoice();
+    else if (changed) {
+      void this.syncCart();
+      void this.holdChoice();
+    }
+  }
+
+  // ─── The fee and the tip ──────────────────────────────────────────────────
+
+  /**
+   * Puts the outside delivery zone fee in the basket or takes it out, and
+   * takes the tip out where no driver goes. Checkout waits for it. One at a
+   * time, and again if the choice changed meanwhile.
+   */
+  settleExtras(): Promise<void> {
+    this.settling ??= this.settleNow().finally(() => {
+      this.settling = null;
+    });
+    return this.settling;
+  }
+
+  private async settleNow() {
+    for (let again = 0; again < 5; again++) {
+      const s = this.state;
+      const fee = select.feeWanted(s) ? 1 : 0;
+      const dropTip = s.tip > 0 && select.noDriver(s);
+      if (fee === s.feeInBasket && !dropTip) {
+        if (s.feeFailed) this.set({ feeFailed: false });
+        return;
+      }
+      try {
+        if (dropTip) await this.cart.setExtra(TIP_HANDLE, 0);
+        if (fee !== s.feeInBasket) {
+          // (Looked up when the app opened, unless that failed.)
+          if (fee && !this.state.extras) this.set({ extras: await getExtras() });
+          const product = this.state.extras?.fee;
+          if (fee && !product) continue; // The shop has no such fee: feeWanted says so now.
+          const cart = await this.cart.setExtra(FEE_HANDLE, fee, product?.variantId);
+          if (cart && (extraLine(cart, FEE_HANDLE)?.quantity ?? 0) !== fee) throw new Error('The fee was not saved');
+        }
+      } catch {
+        this.set({ feeFailed: true });
+        return;
+      }
+    }
+  }
+
+  /** "Tip your driver", in whole dollars; 0 takes it out. Answers whether it was saved. */
+  async setTip(dollars: number): Promise<boolean> {
+    const amount = Math.max(0, Math.min(MAX_TIP, Math.round(dollars) || 0));
+    try {
+      await this.cart.setExtra(TIP_HANDLE, amount, this.state.extras?.tip?.variantId);
+      return true;
+    } catch {
+      this.set({ error: MESSAGES.tip });
+      return false;
+    }
   }
 
   // ─── The delivery app ─────────────────────────────────────────────────────
 
   /**
-   * Asks the app for the open days and windows of the checked ZIP and of
-   * each pickup place, for this basket (its product rules, capacity and
-   * closed days). Until it answers, the days come from the rules.
+   * Asks the app for the open days of the ZIP code and of each pickup
+   * place, for this basket (its product rules, capacity and closed days),
+   * and whether it can be shipped. Until it answers, the days come from the
+   * rules.
    */
-  async refreshApp() {
+  refreshApp(): Promise<void> {
+    const asking = this.askApp().finally(() => {
+      if (this.asking === asking) this.asking = null;
+    });
+    this.asking = asking;
+    return asking;
+  }
+
+  private async askApp() {
     const config = this.state.app;
     if (!config) return;
     const seq = ++this.appSeq;
     const { choice, lines, rules } = this.state;
-    const zip = choice.eligible === true && choice.zip ? choice.zip : null;
+    // (Also for an address it turned down before: the areas may have grown.)
+    const zip = choice.zip;
     const places = config.pickupLocations;
 
     const [delivery, pickups] = await Promise.all([
@@ -225,16 +328,14 @@ export class DeliveryStore {
 
     const patch: Partial<DeliveryState> = {};
     const answer = delivery ?? pickups.find((p) => !!p) ?? null;
-    if (answer) patch.appLocalOnly = lines !== '' && answer.localOnly.length > 0;
+    patch.appShips = answer && lines ? ships(answer) : null;
 
     if (zip && delivery?.delivery) {
-      if (delivery.delivery.eligible === false) {
-        patch.appDelivery = [];
-        patch.choice = { ...this.state.choice, eligible: false, date: null, window: null };
-      } else {
-        patch.appDelivery = delivery.delivery.dates
-          .map((d) => dayFromApp(rules, d, false, null))
-          .filter((d): d is DeliveryDay => !!d);
+      const { eligible, zone } = delivery.delivery;
+      patch.appDelivery = eligible ? this.appDays(delivery.delivery.dates) : [];
+      if (!eligible && choice.eligible !== false) patch.choice = { ...this.state.choice, eligible: false, area: null, date: null };
+      else if (eligible && (choice.eligible !== true || (zone && zone.name !== choice.area))) {
+        patch.choice = { ...this.state.choice, eligible: true, area: zone?.name ?? choice.area };
       }
     } else if (!zip) {
       patch.appDelivery = null;
@@ -257,23 +358,27 @@ export class DeliveryStore {
       patch.appPickup = null;
     }
 
+    const wasShipping = select.shipping(this.state);
     this.set(patch);
     if (patch.choice) this.persist();
-    if (this.ensureDate() || patch.choice) void this.syncCart();
+    void this.settleExtras();
+    if (this.ensureDate() || patch.choice || wasShipping !== select.shipping(this.state)) void this.syncCart();
     else void this.holdChoice();
   }
+
+  private appDays = (dates: app.AppDate[]) =>
+    dates.map((d) => dayFromApp(this.state.rules, d, false, null)).filter((d): d is DeliveryDay => !!d);
 
   /** Reserves the chosen day with the app for 15 minutes, so two customers can't both take the last place. */
   holdChoice(): Promise<void> {
     const s = this.state;
     if (!s.app || !this.needsDelivery) return Promise.resolve();
     const day = this.chosenDay();
-    const window = this.chosenWindow(day);
-    if (!day || (day.windows.length && !window)) return Promise.resolve();
+    if (!day) return Promise.resolve();
     if ((!day.pickup && !s.choice.zip) || (day.pickup && !day.locationId)) return Promise.resolve();
 
     const method = day.pickup ? 'PICKUP' : 'DELIVERY';
-    const key = [method, day.iso, window?.key ?? '', day.pickup ? day.locationId : s.choice.zip, s.lines].join('|');
+    const key = [method, day.iso, day.pickup ? day.locationId : s.choice.zip, s.lines].join('|');
     if (key === this.holdKey) return this.holdPending ?? Promise.resolve();
     this.holdKey = key;
 
@@ -281,7 +386,6 @@ export class DeliveryStore {
       .placeHold({
         method,
         date: day.iso,
-        slot: window?.key,
         zip: s.choice.zip,
         location: day.locationId,
         lines: s.lines,
@@ -293,10 +397,14 @@ export class DeliveryStore {
           this.set({ hold: result.token });
           this.persist();
           await this.syncCart();
+        } else if (result.reason === 'no-window') {
+          // The day stands, unheld; the order arrives with it.
+          if (this.state.hold) this.set({ hold: null });
+          this.persist();
         } else if (result.reason !== 'unreachable') {
           // Filled up or closed since the days were shown, or no longer served.
           this.holdKey = '';
-          this.setChoice({ date: null, window: null }, { hold: null });
+          this.setChoice({ date: null }, { hold: null });
           void this.refreshApp();
           await this.syncCart();
           this.set({ error: result.reason === 'full' ? MESSAGES.full : MESSAGES.gone });
@@ -327,7 +435,7 @@ export class DeliveryStore {
     const local = matchArea(this.state.rules, typed);
     this.releaseHold();
     if (!local) {
-      this.setChoice({ query: typed, area: null, zip: null, eligible: null, date: null, window: null }, { appDelivery: null, error: '' });
+      this.setChoice({ query: typed, area: null, zip: null, eligible: null, date: null }, { appDelivery: null, error: '' });
       void this.syncCart();
       return null;
     }
@@ -335,7 +443,7 @@ export class DeliveryStore {
     let area = local.area;
     let eligible = !!area && slotsFor(this.state.rules, area).length > 0;
     let appDelivery: DeliveryDay[] | null = null;
-    let appLocalOnly = this.state.appLocalOnly;
+    let appShips = this.state.appShips;
 
     // With the app connected, it decides whether the ZIP is served.
     if (this.state.app && local.zip) {
@@ -346,19 +454,17 @@ export class DeliveryStore {
       if (answer?.delivery) {
         eligible = answer.delivery.eligible;
         area = answer.delivery.zone?.name ?? area;
-        appDelivery = eligible
-          ? answer.delivery.dates
-              .map((d) => dayFromApp(this.state.rules, d, false, null))
-              .filter((d): d is DeliveryDay => !!d)
-          : [];
-        appLocalOnly = this.state.lines !== '' && answer.localOnly.length > 0;
+        appDelivery = eligible ? this.appDays(answer.delivery.dates) : [];
       }
+      // (This question took the place of any that was on its way.)
+      appShips = answer && this.state.lines ? ships(answer) : null;
     }
 
     this.setChoice(
-      { query: typed, area: eligible ? area : null, zip: local.zip, eligible, date: null, window: null },
-      { appDelivery, appLocalOnly, checking: false, error: '' },
+      { query: typed, area: eligible ? area : null, zip: local.zip, eligible, date: null },
+      { appDelivery, appShips, checking: false, error: '' },
     );
+    void this.settleExtras();
     void this.syncCart();
     return eligible;
   }
@@ -374,14 +480,25 @@ export class DeliveryStore {
       if (this.ensureDate()) void this.syncCart();
       return;
     }
-    this.setChoice({ area, zip: local?.zip ?? null, eligible, date: null, window: null });
+    this.setChoice({ area, zip: local?.zip ?? null, eligible, date: null });
+    void this.settleExtras();
     void this.syncCart();
+  }
+
+  /** "Try again", when nobody could say whether the basket can be shipped. */
+  async askAgain() {
+    this.set({ checking: true });
+    if (this.state.app) await this.refreshApp();
+    else await this.findApp(true);
+    await this.asking;
+    this.set({ checking: false });
   }
 
   /** Forgets the address. */
   reset() {
     this.releaseHold();
-    this.setChoice({ query: '', area: null, zip: null, eligible: null, date: null, window: null }, { appDelivery: null, error: '' });
+    this.setChoice({ query: '', area: null, zip: null, eligible: null, date: null }, { appDelivery: null, error: '' });
+    void this.settleExtras();
     void this.syncCart();
   }
 
@@ -389,19 +506,14 @@ export class DeliveryStore {
     if (method === this.state.choice.method) return;
     if (method === 'pickup' && !this.hasPickup) return;
     this.releaseHold();
-    this.setChoice({ method, date: null, window: null }, { error: '' });
+    this.setChoice({ method, date: null }, { error: '' });
+    void this.settleExtras();
     void this.syncCart();
   }
 
   chooseDate(iso: string | null) {
-    this.setChoice({ date: iso, window: null }, { error: '' });
+    this.setChoice({ date: iso }, { error: '' });
     this.ensureDate();
-    void this.syncCart();
-    void this.holdChoice();
-  }
-
-  chooseWindow(key: string | null) {
-    this.setChoice({ window: key }, { error: '' });
     void this.syncCart();
     void this.holdChoice();
   }
@@ -414,14 +526,9 @@ export class DeliveryStore {
   ensureDate(): boolean {
     const { choice } = this.state;
     if (!choice.date) return false;
-    const day = this.chosenDay();
-    if (day && (!choice.window || this.chosenWindow(day))) return false;
-    if (day) {
-      this.setChoice({ window: null });
-      return true;
-    }
+    if (this.chosenDay()) return false;
     this.releaseHold();
-    this.setChoice({ date: null, window: null });
+    this.setChoice({ date: null });
     return true;
   }
 
@@ -431,7 +538,7 @@ export class DeliveryStore {
   async syncCart(): Promise<boolean> {
     const version = ++this.syncVersion;
     const day = this.needsDelivery ? this.chosenDay() : null;
-    const attributes = deliveryAttributes(day, this.state.choice, this.chosenWindow(day), this.state.hold);
+    const attributes = deliveryAttributes(day, this.state.choice, this.state.hold, this.needsDelivery && select.shipping(this.state));
     try {
       await this.cart.setAttributes((cart) =>
         attributesMatch(cart.attributes, attributes) ? null : mergeAttributes(cart.attributes, attributes),
@@ -443,21 +550,24 @@ export class DeliveryStore {
     }
   }
 
-  /** Before checkout: the hold and the attributes are on the cart, and the choice is still good. */
+  /** Before checkout: the fee, the hold and the attributes are on the cart, and the choice is still good. */
   async prepareCheckout(): Promise<boolean> {
+    // The basket may have changed a moment ago: can it still be shipped, is its day still open?
+    await this.asking;
+    await this.settleExtras();
     if (!this.needsDelivery) return true;
     this.ensureDate();
     if (this.needs() !== '') return false;
     await this.holdChoice();
     if (this.needs() !== '') return false;
     const saved = await this.syncCart();
-    return saved && this.needs() === '';
+    return saved && this.canCheckout;
   }
 
   /** After an order: the address stays, the day is for the next basket to choose. */
   afterOrder() {
     this.holdKey = '';
-    this.setChoice({ date: null, window: null }, { hold: null, error: '', appDelivery: null, appPickup: null });
+    this.setChoice({ date: null }, { hold: null, error: '', appDelivery: null, appPickup: null });
   }
 
   dismissError() {
@@ -473,6 +583,8 @@ export class DeliveryStore {
     if (this.ensureDate()) void this.syncCart();
     else this.set({});
     void this.findApp();
+    void this.findExtras();
+    void this.settleExtras();
   }
 }
 
@@ -508,11 +620,19 @@ export function useDelivery() {
       hasPickup: select.hasPickup(state),
       days,
       day,
-      window: select.chosenWindow(state, day),
       needs: select.needs(state, now),
       canCheckout: select.canCheckout(state, now),
-      /** "Guernsey Raw Milk is available on Sundays only." */
-      limitNote: limitText(state.limits),
+      /** It goes by post… */
+      shipping: select.shipping(state),
+      /** …or would, but nobody could say whether it can be shipped. */
+      shippingUnknown: select.shippingUnknown(state),
+      needsZip: select.needsZip(state),
+      /** "$15", for an address that pays the outside delivery zone fee. */
+      fee: select.feeHere(state) && state.extras?.fee ? formatMoney(state.extras.fee.price) : '',
+      /** A driver goes out, so there is someone to tip. */
+      canTip: !!state.extras?.tip && !select.noDriver(state) && (state.choice.eligible === true || state.tip > 0),
+      /** "Guernsey Raw Milk is available on Sundays only. Order Country Bread 3 days ahead." */
+      limitNote: [limitText(state.limits), orderRulesText(state.orderRules)].filter(Boolean).join(' '),
       /** "Wednesdays, Fridays and Sundays" */
       deliveryDays: deliveryDaysText(state.rules),
       /** The pickup place for the chosen (or first) pickup day. */

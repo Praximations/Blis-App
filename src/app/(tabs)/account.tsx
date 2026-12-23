@@ -127,11 +127,11 @@ export default function AccountScreen() {
               Sign in with your email address to see your orders and deliveries and to order your favourites again. We
               send you a one-time code, no password needed.
             </Text>
-            {auth.available || __DEV__ ? (
-              <Button label="Sign in or create account" onPress={() => router.push('/welcome')} loading={!auth.ready} wide testID="sign-in" />
-            ) : (
-              <Button label="Sign in on the website" icon="external-link" onPress={() => void openWeb('/account')} wide />
-            )}
+            <Button label="Sign in or create account" onPress={() => router.push('/welcome')} loading={!auth.ready} wide testID="sign-in" />
+            {auth.way === 'website' ? (
+              // Signed in on the website: that is where the orders are, too.
+              <Button label="My orders on blisfarms.com" icon="external-link" size="sm" variant="ghost" onPress={() => void openWeb('/account')} style={styles.orders} />
+            ) : null}
           </View>
         )}
 
@@ -251,6 +251,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 36 },
   column: { width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: gutter, gap: 26 },
   intro: { gap: 4 },
+  orders: { alignSelf: 'center' },
   signIn: { alignItems: 'center', gap: 14, backgroundColor: colors.fieldPaper, borderRadius: radius.xl, padding: 24 },
   logo: { width: 120, height: 136 },
   group: { gap: 10 },

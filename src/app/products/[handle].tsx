@@ -22,7 +22,7 @@ import { EmptyState, ErrorState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { BasketButton, TopBar } from '@/components/TopBar';
 import { hasOwnCutoff, isLocalOnly } from '@/delivery/basket';
-import { sentenceList, tagWeekdays, upcoming } from '@/delivery/days';
+import { productDaysText, tagOrderRules, tagWeekdays, upcoming } from '@/delivery/days';
 import { useFollowing } from '@/lib/hooks';
 import { useLayout } from '@/lib/layout';
 import { shopUrl } from '@/lib/links';
@@ -35,7 +35,10 @@ import { useDelivery } from '@/state/delivery';
 import { useShelf } from '@/state/shelf';
 import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
 
-const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+/** Sold by weight: the size is "Up to 5 lb", "Whole fish · up to 8 lb". Its price is for the full weight. */
+const byWeight = (variant: Variant | undefined) => /\bup to .*\blb$/i.test(variant?.title.trim() ?? '');
+/** Goes with such a line to the basket, the checkout and the order, under the website's name for it. */
+const WEIGHED = [{ key: 'Final price', value: 'By exact weight, once it’s weighed' }];
 
 /** The website's photo panel: the product's accent colour, a third of it, over linen. */
 function panelColor(accent: string | null | undefined): string {
@@ -146,6 +149,8 @@ function Details({ product }: { product: Product }) {
 
   const local = isLocalOnly(product);
   const days = tagWeekdays(product.tags, delivery.rules.dayTagPrefix);
+  /** "Delivered on Sundays only. Order by Tuesday at noon." */
+  const daysText = productDaysText(days, tagOrderRules(product.title, product.tags));
   const canOrder = !local || delivery.choice.eligible === true || delivery.hasPickup;
   const available = !!variant?.availableForSale;
 
@@ -168,7 +173,7 @@ function Details({ product }: { product: Product }) {
     if (!variant || adding) return;
     setAdding(true);
     try {
-      await cart.add(variant.id, quantity, product.title);
+      await cart.add(variant.id, quantity, product.title, byWeight(variant) ? WEIGHED : undefined);
       setAdded(true);
     } catch {
       // The toast says what went wrong.
@@ -189,8 +194,13 @@ function Details({ product }: { product: Product }) {
         {variant ? <Price price={variant.price} compareAt={variant.compareAtPrice} size="page" /> : null}
 
         {local ? <DeliveryPanel product={product} days={days} /> : null}
-        {days.length ? (
-          <Text variant="hint">Delivered on {sentenceList(days.map((d) => WEEKDAYS[d]))} only.</Text>
+        {daysText ? (
+          <View style={styles.daysRow}>
+            <Feather name="calendar" size={14} color={colors.gold700} style={styles.daysIcon} />
+            <Text variant="hint" style={styles.daysText}>
+              {daysText}
+            </Text>
+          </View>
         ) : null}
 
         {options.map((option) => (
@@ -226,6 +236,10 @@ function Details({ product }: { product: Product }) {
             </View>
           </View>
         ))}
+
+        {byWeight(variant) ? (
+          <Text variant="hint">The price is for the full size. We weigh yours and charge only its exact weight.</Text>
+        ) : null}
 
         <View style={styles.addRow}>
           <QuantityStepper value={quantity} onChange={setQuantity} size="lg" />
@@ -350,9 +364,10 @@ function DeliveryPanel({ product, days }: { product: Product; days: number[] }) 
   const served = choice.eligible === true && !editing;
   const mode = hasOwnCutoff(product, rules.ownCutoffMatch) ? 'own' : 'general';
   const limits = days.length ? [{ name: product.title, days }] : [];
+  const orderRules = tagOrderRules(product.title, product.tags);
   const now = new Date();
-  const nextDelivery = served ? upcoming(rules, { area: choice.area, pickup: false, limits, mode, now, limit: 1 })[0] : null;
-  const nextPickup = d.hasPickup ? upcoming(rules, { pickup: true, limits, mode, now, limit: 1 })[0] : null;
+  const nextDelivery = served ? upcoming(rules, { area: choice.area, pickup: false, limits, orderRules, mode, now, limit: 1 })[0] : null;
+  const nextPickup = d.hasPickup ? upcoming(rules, { pickup: true, limits, orderRules, mode, now, limit: 1 })[0] : null;
 
   const check = async () => {
     if (!query.trim() || d.checking) return;
@@ -399,7 +414,7 @@ function DeliveryPanel({ product, days }: { product: Product; days: number[] }) 
             <Button label="Check" size="sm" onPress={check} loading={d.checking} disabled={!query.trim()} style={styles.deliveryCheck} />
           </View>
           {choice.eligible === false ? (
-            <Text style={styles.deliveryError}>Home delivery is not available for {choice.query} yet.</Text>
+            <Text style={styles.deliveryError}>{d.needsZip ? 'Please enter your 5-digit ZIP code.' : `Home delivery is not available for ${choice.query} yet.`}</Text>
           ) : null}
         </>
       )}
@@ -432,6 +447,9 @@ const styles = StyleSheet.create({
   barIcon: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center' },
   content: { paddingTop: 14, paddingBottom: 40 },
   column: { width: '100%', maxWidth, alignSelf: 'center', gap: 22 },
+  daysRow: { flexDirection: 'row', gap: 8 },
+  daysIcon: { marginTop: 2 },
+  daysText: { flex: 1 },
   gallery: { paddingHorizontal: gutter },
   galleryGap: { width: 10 },
   panel: { borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

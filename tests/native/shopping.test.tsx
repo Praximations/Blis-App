@@ -54,14 +54,20 @@ it(`walks from home to a basket with a delivery day (${Platform.OS})`, async () 
   const checkout = () => screen.getByTestId('checkout');
   expect(checkout().props.accessibilityState).toMatchObject({ disabled: true });
 
-  // A ZIP code we don't deliver to, then one we do.
+  // The button says what is missing.
+  expect(checkout().props.accessibilityLabel ?? screen.getByText('Add your ZIP code')).toBeTruthy();
+
+  // Half a ZIP code, one we don't deliver to, then one we do.
+  await act(async () => fireEvent.changeText(screen.getByLabelText('ZIP code or city'), '334'));
+  await act(async () => fireEvent.press(screen.getByLabelText('Check this ZIP code or city')));
+  await waitFor(() => expect(screen.getByText('Please enter your 5-digit ZIP code.')).toBeTruthy(), wait);
   const zip = screen.getByLabelText('ZIP code or city');
   await act(async () => fireEvent.changeText(zip, '10001'));
   await act(async () => fireEvent.press(screen.getByLabelText('Check this ZIP code or city')));
   await waitFor(() => expect(screen.getByText('Home delivery is not available for 10001 yet.')).toBeTruthy(), wait);
   await act(async () => fireEvent.changeText(screen.getByLabelText('ZIP code or city'), '33432'));
   await act(async () => fireEvent.press(screen.getByLabelText('Check this ZIP code or city')));
-  await waitFor(() => expect(screen.getByText('To Boca Raton 33432')).toBeTruthy(), wait);
+  await waitFor(() => expect(screen.getByText('Boca Raton 33432')).toBeTruthy(), wait);
   expect(screen.getByText('Choose your delivery day to check out.')).toBeTruthy();
 
   // Pick the first day on offer: it is written to the cart and checkout opens.
@@ -81,10 +87,19 @@ it(`walks from home to a basket with a delivery day (${Platform.OS})`, async () 
   expect(screen.getByText('Choose your pickup day to check out.')).toBeTruthy();
   await waitFor(() => expect(shop.attribute('Delivery date')).toBe(''), wait);
 
-  // Take the milk out: nothing needs a day any more.
+  // Take the milk out: an empty basket.
   await act(async () => fireEvent.press(screen.getByLabelText('Remove Guernsey Raw Milk from the basket')));
   await waitFor(() => expect(screen.getByText('Your basket is empty')).toBeTruthy(), wait);
 }, 90000);
+
+it(`keeps a photo on Home when the shop's own is gone (${Platform.OS})`, async () => {
+  await renderRouter('./src/app', { initialUrl: '/' });
+  await waitFor(() => expect(screen.getByText('Food with a story')).toBeTruthy(), wait);
+  const source = () => JSON.stringify(screen.getByTestId('home-photo').props.source);
+  expect(source()).toMatch(/blis-table-week-\w+-portrait\.webp/);
+  await act(async () => fireEvent(screen.getByTestId('home-photo'), 'error', { nativeEvent: { error: 'gone' } }));
+  expect(source()).not.toMatch(/blis-table-week/);
+}, 60000);
 
 it(`shows the other tabs and screens (${Platform.OS})`, async () => {
   await renderRouter('./src/app', { initialUrl: '/shop' });

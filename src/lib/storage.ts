@@ -18,6 +18,8 @@ export const keys = {
   known: 'blis.known.v1',
   /** Came in without signing in. */
   guest: 'blis.guest.v1',
+  /** The mobile number given when joining, for delivery texts: goes on the basket ("Mobile"). */
+  mobile: 'blis.mobile.v1',
   /** Pickup orders placed from this phone: where and when (src/arrival/tickets.ts). */
   pickups: 'blis.pickups.v1',
   /** Whether the customer wants arrival alerts, and whether they've been asked. */

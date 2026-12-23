@@ -164,7 +164,7 @@ it('a pickup place opens with when, where and order-by, directions and the phone
   expect(page.config.title).toEqual({ text: 'Swank Farmers Market' });
   expect(page.config.items.map((item: any) => `${item.title.text}: ${item.detailedText.text}`)).toEqual([
     'When: Saturday, 10 am – 1 pm',
-    'Where: Swank Farmers Market, 14311 North Road, Loxahatchee Groves',
+    'Where: Swank Farmers Market, 14311 North Road, Loxahatchee Groves, 33470',
     "Order by: Thursday noon, for that week's pickup",
   ]);
   const buttons = page.config.actions.ios as { title: string; onPress(): void }[];

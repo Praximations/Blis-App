@@ -6,7 +6,7 @@ order; each says what it needs and how to tell it worked.
 | Part | What you get | Needs | Time |
 |---|---|---|---|
 | [1. Try it](#1-try-it) | The app on your own phone, against the live shop | A computer | 10 min |
-| [2. Connect it to Shopify](#2-connect-it-to-shopify) | "Local delivery only" and the delivery card, nutrition labels, sign-in | Shopify admin | 20 min |
+| [2. Connect it to Shopify](#2-connect-it-to-shopify) | Sign-in inside the app with orders, "Local delivery only", nutrition labels | Shopify admin | 20 min |
 | [3. Build it](#3-build-it) | An app you can install and send to testers | Free Expo account | 30 min, mostly waiting |
 | [4. Release it](#4-release-it) | The app in both stores | Apple ($99 a year) and Google ($25 once) accounts | A few days, mostly review |
 
@@ -51,10 +51,12 @@ npx expo start
 
 A QR code appears. Scan it with the iPhone camera, or from inside Expo Go on
 Android (phone and computer on the same Wi-Fi). The app opens on its sign-in
-page. Signing in needs part 2 and a real build, so for now tap **Continue
-without signing in (development only)** at the bottom (a button customers
-never see). Behind it is the live shop: you can browse, search, fill a
-basket and reach Shopify's checkout. Nothing needs setting up for this.
+page. Until part 2 is done its button signs you in on blisfarms.com, in the
+phone's browser, and lets you into the shop when you come back; or tap
+**Continue without signing in (development only)** at the bottom (a button
+customers never see). Behind it is the live shop: you can browse, search,
+fill a basket and reach Shopify's checkout. Nothing needs setting up for
+this.
 
 Two things are missing in Expo Go, because they need a real build of the
 app (part 3): the map on Delivery & pickup, and arrival alerts for pickup
@@ -79,8 +81,9 @@ It walks you through both, in this order.
 
 ### The Storefront token (needed before release)
 
-Without it the app can't tell which products can't be shipped, so a basket
-of fresh food would go to checkout without a delivery day.
+Without it only the Blis Delivery app can say which products can't be
+shipped. Whenever that doesn't answer, customers outside the delivery areas
+can't check out; nutrition labels are missing too.
 
 1. Add the **Headless** sales channel (free, made by Shopify):
    [apps.shopify.com/headless](https://apps.shopify.com/headless).
@@ -89,6 +92,10 @@ of fresh food would go to checkout without a delivery day.
    one: that must not go in an app.)
 4. Make the products visible to it: **Products** → tick the box that selects
    all → **Include in sales channels** → tick the Headless storefront.
+   Two products that customers never see in the shop must be among them,
+   **Outside delivery zone** and **Driver tip**: the basket adds them by
+   itself, and without the first one nobody in North Broward is charged
+   the $15. `npm run doctor` checks both.
 5. Paste the token when `npm run setup` asks.
 
 It answers at once, e.g. *"Sees 97 products: 40 'Local delivery only', 33
@@ -108,13 +115,19 @@ The shop uses Shopify's new customer accounts (a one-time code by email).
    `shop.95581405551.app://callback`.
 4. Copy the **Client ID** and paste it when asked.
 
-Signing in can't be tried in Expo Go (it can't answer to the `shop.…app`
-address). It works in a build, which is the next part.
+**What changes with it.** The app opens on the sign-in page either way.
+Without a client id the page's button opens the website's sign-in, the app
+isn't told who signed in, and the page keeps a "Look around first" link.
+With one, customers sign in inside the app, see their orders under Account
+and are welcomed back by name, and nobody gets into the shop without
+signing in or creating an account.
 
-**From the moment the client id is saved, the app opens on the sign-in
-page** and nobody gets into the shop without signing in or creating an
-account. (Until then it opens on Home: without a client id there would be
-no way in.) To loosen that, add one line to `.env`:
+Trying it: in a build (the next part). Expo Go on an iPhone should manage it
+too; on Android Expo Go can't come back from Shopify's page, so there the
+app keeps using the website's sign-in. Neither has been tried on a real
+phone yet.
+
+To make the page looser or firmer, add one line to `.env`:
 
 | Line | What happens |
 |---|---|
@@ -133,7 +146,9 @@ screen add, for a link `https://your-link.vercel.app`:
 - Logout URI: `https://your-link.vercel.app/account`
 
 That is why the web link keeps its "Look around first" button unless you
-write `required` yourself: a link nobody can get past is no use. If Shopify
+write `required` yourself: a link nobody can get past is no use. (Sign-in
+opens in a small window there; a browser that blocks it gets a line saying
+to allow pop-ups.) If Shopify
 doesn't offer those three fields for the client you made (they belong to
 its web kind of Public client), leave the web link as it is.
 
@@ -165,20 +180,28 @@ A second pickup place gets its own two numbers in the same file. If the
 Blis Delivery app ever publishes `latitude` and `longitude` with its pickup
 places, the app uses those instead.
 
-### When the Blis Delivery app is live (nothing to do, one thing optional)
+### The Blis Delivery app (one box to untick, one thing optional)
 
-The app starts using the Blis Delivery app by itself as soon as it is
-installed on the shop: days, time windows and holds then come from it.
+It is installed and the app uses it: delivery days, what can't be shipped
+and holds come from it.
 
-Optional, to make that complete: the Blis Delivery app writes its rules to
+**One box to untick.** Customers choose a day, not a time, on the website
+and in the app. As long as **Apps → Blis Delivery → Settings → "Let
+customers pick a time window too"** is ticked, the Blis Delivery app refuses
+to hold a day without a time, so a nearly full day isn't kept for a customer
+while they pay. Orders still go through with the right day.
+
+Optional, to make it complete: the Blis Delivery app writes its rules to
 the shop for the website; to let the app read them too (for the ZIP check
 and the Delivery & pickup page), give them a definition with Storefront
 access: **Settings** → **Custom data** → **Shop** → **Add definition** →
 namespace and key `blis_delivery.rules`, type **JSON**, Storefront access
 **Read**. Until then the app uses the copy in
-`src/delivery/bundled-rules.ts` (the website theme's defaults); if the
-delivery days, order-by times or ZIP codes change before that, change that
-file too.
+`src/delivery/bundled-rules.ts` (the rules as published on 23 December 2026,
+with the closed days of Christmas and New Year); if the delivery days,
+order-by times, ZIP codes or closed days change before that, change that
+file too. This copy only counts for the ZIP check, the Delivery & pickup
+page and when the Blis Delivery app doesn't answer.
 
 ## 3. Build it
 
@@ -219,12 +242,15 @@ npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SHOPIFY_S
 in a build, with a real account:
 
 1. Open the app for the first time: the sign-in page. Create an account
-   with an email address of your own (the code arrives by email), then
+   with an email address of your own (the code arrives by email; Shopify
+   should ask for the code straight away, not for the address again), then
    under Account see your orders, open one, "Order again". Sign out: the
    page is back, with "Welcome back" and your email address filled in.
 2. A basket with a fresh product: ZIP check, day, checkout. Place a test
    order and check that the order in the Shopify admin shows the delivery
-   details, and `_source: Blis Farms app` under Additional details.
+   details, and `_source: Blis Farms app` under Additional details. Once
+   with ZIP code 33062 as well: the $15 "Outside delivery zone" is in the
+   order; and once with a tip.
 3. After paying, come back to the app: the basket is empty and says thank
    you.
 4. Apple Pay or Shop Pay in the checkout sheet.
@@ -285,7 +311,8 @@ Three things reviewers ask of a shop app:
   data). If a reviewer wants deletion without an email, the screen
   (`src/app/delete-account.tsx`) can post to a form instead.
 - **Privacy answers.** The app itself collects nothing; Shopify handles
-  name, email, address and payment at sign-in and checkout. Answer the
+  name, email, address and payment at sign-in and checkout, and gets the
+  mobile number if a customer gives one (it goes on the order). Answer the
   privacy questions for those. Location is not on that list: Apple's own
   definition is that "data that is processed only on device is not
   'collected'", and the arrival alert's location never leaves the phone.

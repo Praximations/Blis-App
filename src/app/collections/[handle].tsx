@@ -10,7 +10,7 @@ import { ProductGrid } from '@/components/ProductGrid';
 import { EmptyState, ErrorState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
-import { getCollection, SORTS, type SortId } from '@/shopify/catalog';
+import { getCollection, soldOutLast, SORTS, type SortId } from '@/shopify/catalog';
 import { findSection, getSections } from '@/shopify/sections';
 import { colors, fonts, gutter, radius, toneFor } from '@/theme/tokens';
 
@@ -35,7 +35,7 @@ export default function CollectionScreen() {
   });
 
   const first = page.data?.pages[0] ?? null;
-  const products = page.data?.pages.flatMap((p) => p?.products.nodes ?? []) ?? [];
+  const products = soldOutLast(page.data?.pages.flatMap((p) => p?.products.nodes ?? []) ?? []);
   // The name as the shop's menu has it ("Breads & Bakery"), else the collection's own.
   const menuName =
     section?.handle === handle ? section.title : section?.categories.find((c) => c.handle === handle)?.title;

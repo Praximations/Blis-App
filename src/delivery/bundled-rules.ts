@@ -1,7 +1,7 @@
-// The delivery rules shipped inside the app: the website theme's own defaults
-// (Blis repo, config/settings_schema.json > Local delivery), used until the
-// rules the Blis Delivery app publishes can be read (see rules.ts). When the
-// days, cut-offs or ZIP codes change, change them here too.
+// The delivery rules shipped inside the app: what the Blis Delivery app
+// published on 23 December 2026 (shop metafield blis_delivery.rules), used
+// until today's can be read (see rules.ts). When the days, cut-offs, closed
+// days or ZIP codes change, change them here too.
 
 import type { Rules } from './types';
 
@@ -70,7 +70,8 @@ export const BUNDLED_RULES: Rules = {
         'Lake Worth / Lantana / Greenacres',
         'West Palm Beach',
         'Wellington',
-        'Royal Palm Beach / Loxahatchee / Westlake / The Acreage'
+        'Royal Palm Beach / Loxahatchee / Westlake / The Acreage',
+        'North Broward'
       ],
       times: [
         '9am – 12pm',
@@ -82,7 +83,8 @@ export const BUNDLED_RULES: Rules = {
       day: 'saturday',
       type: 'pickup',
       location: 'Swank Farmers Market',
-      details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves',
+      locationId: 'a8fed165-3760-4795-ab00-bce4bb0f1ad2',
+      details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves, 33470',
       // Where the pin goes: taken from a public listing of this address, not
       // yet checked on the spot. `npm run doctor` prints a link to look at it.
       latitude: 26.737397,
@@ -94,6 +96,12 @@ export const BUNDLED_RULES: Rules = {
     }
   ],
   zips: {
+    '33060': 'North Broward',
+    '33062': 'North Broward',
+    '33064': 'North Broward',
+    '33308': 'North Broward',
+    '33334': 'North Broward',
+    '33441': 'North Broward',
     '33401': 'West Palm Beach',
     '33405': 'West Palm Beach',
     '33407': 'West Palm Beach',
@@ -130,7 +138,10 @@ export const BUNDLED_RULES: Rules = {
     '33496': 'Boca Raton',
     '33498': 'Boca Raton'
   },
-  blackouts: [],
+  blackouts: [
+    { start: '2026-12-25', end: '2026-12-25', method: null },
+    { start: '2027-01-01', end: '2027-01-01', method: null }
+  ],
   dayTagPrefix: 'delivery-day:',
   ownCutoffMatch: 'Beef'
 };

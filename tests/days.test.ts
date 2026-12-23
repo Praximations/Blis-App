@@ -6,7 +6,11 @@ import {
   deliveryDaysText,
   limitText,
   matchArea,
+  openAppDays,
+  orderRulesText,
+  productDaysText,
   shopClock,
+  tagOrderRules,
   tagWeekdays,
   upcoming,
 } from '@/delivery/days';
@@ -52,7 +56,7 @@ describe('upcoming delivery days', () => {
       monthDay: 'Nov 20',
       cutoffLabel: 'Tuesday at noon',
       pickup: false,
-      windows: [],
+      cutoffTime: Date.UTC(2026, 10, 17, 12),
     });
   });
 
@@ -115,7 +119,7 @@ describe('upcoming pickup days', () => {
       iso: '2026-11-21',
       pickup: true,
       location: 'Swank Farmers Market',
-      details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves',
+      details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves, 33470',
       cutoffLabel: 'Thursday at noon',
     });
   });
@@ -187,10 +191,10 @@ describe('words', () => {
 });
 
 describe('dayFromApp', () => {
-  it("turns the delivery app's answer into a day with its time windows", () => {
+  it("turns the delivery app's answer into a day", () => {
     const day = dayFromApp(
       BUNDLED_RULES,
-      { date: '2026-11-20', cutoff: '2026-11-17T12:00', slots: [{ key: '09:00-12:00', label: '9 am – 12 pm' }] },
+      { date: '2026-11-20', cutoff: '2026-11-17T12:00' },
       false,
       null,
     );
@@ -198,12 +202,12 @@ describe('dayFromApp', () => {
       iso: '2026-11-20',
       label: 'Friday, November 20',
       cutoffLabel: 'Tuesday at noon',
-      windows: [{ key: '09:00-12:00', label: '9 am – 12 pm' }],
+      cutoffTime: Date.UTC(2026, 10, 17, 12),
     });
   });
 
   it('carries the pickup place', () => {
-    const day = dayFromApp(null, { date: '2026-11-21', cutoff: '2026-11-19T12:00', slots: [] }, true, {
+    const day = dayFromApp(null, { date: '2026-11-21', cutoff: '2026-11-19T12:00' }, true, {
       id: 'loc-swank',
       name: 'Swank Farmers Market',
       details: '10 am – 1 pm',
@@ -213,5 +217,59 @@ describe('dayFromApp', () => {
 
   it('refuses a date it cannot read', () => {
     expect(dayFromApp(null, { date: 'soon' }, false, null)).toBeNull();
+  });
+});
+
+describe('products ordered further ahead', () => {
+  // As the shop tags them.
+  const milk = tagOrderRules('Amish Raw Milk', ['Dairy & Eggs', 'order-by:tuesday']);
+  const bread = tagOrderRules('Country Bread', ['Bakery', 'order-days-before:3']);
+  const sundays = [{ name: 'Amish Raw Milk', days: [0] }];
+  const boca = (now: Date, extra = {}) => upcoming(BUNDLED_RULES, { area: 'Boca Raton', pickup: false, now, ...extra });
+
+  it('"by Tuesday": the last Tuesday before the day, at noon', () => {
+    // Sunday the 22nd closes on Thursday; with the milk in, on Tuesday the 17th.
+    expect(boca(at('2026-11-17T11:59'), { orderRules: milk, limits: sundays })[0]).toMatchObject({ iso: '2026-11-22', cutoffLabel: 'Tuesday at noon' });
+    expect(boca(at('2026-11-17T12:00'), { orderRules: milk, limits: sundays })[0].iso).toBe('2026-11-29');
+  });
+
+  it('"3 days before": at the day\'s own hour, and only ever earlier', () => {
+    // Friday the 20th closes on Tuesday, which is earlier than three days before it.
+    expect(boca(at('2026-11-16T13:00'), { orderRules: bread })[0]).toMatchObject({ iso: '2026-11-20', cutoffLabel: 'Tuesday at noon' });
+    const four = tagOrderRules('Panettone', ['order-days-before:4']);
+    expect(boca(at('2026-11-16T11:00'), { orderRules: four })[0]).toMatchObject({ iso: '2026-11-20', cutoffLabel: 'Monday at noon' });
+    expect(boca(at('2026-11-16T13:00'), { orderRules: four })[0]).toMatchObject({ iso: '2026-11-22', cutoffLabel: 'Wednesday at noon' });
+  });
+
+  it("counts for the delivery app's days too, which don't know these tags", () => {
+    const fromApp = ['2026-11-20', '2026-11-22', '2026-11-29'].map((date, i) =>
+      dayFromApp(BUNDLED_RULES, { date, cutoff: ['2026-11-17T12:00', '2026-11-19T12:00', '2026-11-26T12:00'][i] }, false, null)!,
+    );
+    const open = (now: Date, orderRules = milk, limits = sundays) => openAppDays(BUNDLED_RULES, fromApp, { limits, orderRules, now });
+    expect(open(at('2026-11-17T11:00')).map((d) => `${d.iso} ${d.cutoffLabel}`)).toEqual(['2026-11-22 Tuesday at noon', '2026-11-29 Tuesday at noon']);
+    expect(isos(open(at('2026-11-17T13:00')))).toEqual(['2026-11-29']);
+    // And a day that closed since the app answered is gone.
+    expect(isos(open(at('2026-11-19T12:00'), [], []))).toEqual(['2026-11-29']);
+  });
+
+  it('says so in the basket and on the product page', () => {
+    expect(orderRulesText([...milk, ...tagOrderRules('Amish Butter', ['order-by:tuesday']), ...bread])).toBe(
+      'Order Amish Raw Milk and Amish Butter by Tuesday at noon. Order Country Bread 3 days ahead.',
+    );
+    expect(productDaysText([0], milk)).toBe('Delivered on Sundays only. Order by Tuesday at noon.');
+    expect(productDaysText([], bread)).toBe('Order 3 days before your delivery or pickup day.');
+    expect(productDaysText([], [])).toBe('');
+  });
+});
+
+describe('the rules shipped in the app', () => {
+  it('know North Broward, on Sundays, and the days the shop is closed', () => {
+    expect(matchArea(BUNDLED_RULES, '33062')).toEqual({ area: 'North Broward', zip: '33062' });
+    const days = upcoming(BUNDLED_RULES, { area: 'North Broward', pickup: false, now: at('2026-12-23T09:00'), limit: 3 });
+    expect(isos(days)).toEqual(['2026-12-27', '2027-01-03', '2027-01-10']);
+    // Christmas Day and New Year's Day are Fridays.
+    const boca = upcoming(BUNDLED_RULES, { area: 'Boca Raton', pickup: false, now: at('2026-12-19T09:00'), limit: 8 });
+    expect(isos(boca)).not.toContain('2026-12-25');
+    expect(isos(boca)).not.toContain('2027-01-01');
   });
 });

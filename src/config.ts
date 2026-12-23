@@ -27,7 +27,8 @@ export function arrivalAlertsFrom(value: string | undefined): { ios: boolean; an
 
 /**
  * Does the app open on the sign-in page? (EXPO_PUBLIC_SIGN_IN_FIRST)
- *   required  nobody gets in without signing in or creating an account;
+ *   required  nobody gets in without signing in or creating an account
+ *             (once there is a client id; until then as "optional");
  *   optional  the page comes first, with "Look around first";
  *   off       the app opens on Home and sign-in waits under Account.
  * Left unset it is required on phones and optional in a browser: sign-in in
@@ -58,14 +59,14 @@ export const config = {
   storefrontToken: env(process.env.EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN),
   /**
    * Customer Account API client id (Shopify admin > Headless or Hydrogen >
-   * Customer Account API). Without it the Account tab opens the website's
-   * account page instead of signing in inside the app.
+   * Customer Account API). Without it people sign in on the website instead
+   * of inside the app (signInWay in src/shopify/customer.ts).
    */
   customerClientId: env(process.env.EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID),
   /**
-   * Whether the app opens on the sign-in page (see signInFirstFrom). It only
-   * applies once sign-in is set up (the client id above): the app never
-   * locks people out of a shop they have no way to sign in to.
+   * Whether the app opens on the sign-in page (see signInFirstFrom). It
+   * never locks people out of a shop they can't sign in to: without a
+   * client id the page keeps a way past it (src/state/gate.ts).
    */
   signInFirst: signInFirstFrom(process.env.EXPO_PUBLIC_SIGN_IN_FIRST, Platform.OS === 'web'),
   /**

@@ -4,9 +4,11 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 
 import { config } from '@/config';
+import { openWeb } from '@/lib/links';
 import { keys, readJSON, readSecret, writeJSON, writeSecret } from '@/lib/storage';
 import * as api from '@/shopify/customer';
 import type { Customer, Session } from '@/shopify/customer';
+import { websiteSignInUrl } from '@/shopify/sign-in';
 
 import type { CartStore } from './cart';
 
@@ -77,9 +79,9 @@ export class AuthStore {
         readJSON<boolean>(keys.guest),
       ]);
       // "Came in without signing in" only still counts where that is a real choice.
-      const mayBeGuest = config.signInFirst !== 'required' || !api.signInAvailable;
+      const mayBeGuest = config.signInFirst !== 'required' || api.signInWay() !== 'app';
       const before = { known: known && typeof known.email === 'string' ? known : null, guest: guest === true && mayBeGuest };
-      if (!api.signInAvailable || !access?.accessToken) {
+      if (api.signInWay() !== 'app' || !access?.accessToken) {
         this.set({ ready: true, ...before });
         return;
       }
@@ -140,8 +142,11 @@ export class AuthStore {
     }
   }
 
-  /** Opens Shopify's sign-in, with the email already filled in when one was typed. */
-  async signIn(email?: string): Promise<boolean> {
+  /**
+   * Opens Shopify's sign-in, straight on the emailed code when an email was
+   * typed. `news`: the newsletter box was ticked.
+   */
+  async signIn(email?: string, { news = false } = {}): Promise<boolean> {
     if (this.state.busy) return false;
     this.set({ busy: true, error: null });
     try {
@@ -150,12 +155,31 @@ export class AuthStore {
       this.set({ session });
       await this.save(session);
       await this.loadCustomer();
+      if (news) void api.subscribeToNews(session);
       return true;
     } catch (error) {
       this.set({ error: error instanceof Error ? error.message : "We couldn't sign you in. Please try again." });
       return false;
     } finally {
       this.set({ busy: false });
+      // The next try, should there be one, is ready to go at once too.
+      if (!this.state.session) void api.prepareSignIn();
+    }
+  }
+
+  /**
+   * Signs in on the website instead (see signInWay), then into the shop. The
+   * app isn't told whether it was done, so it doesn't claim to know: the
+   * customer comes in as they are, and checkout knows them if they signed in.
+   */
+  async signInOnWebsite(email: string): Promise<void> {
+    if (this.state.busy) return;
+    this.set({ busy: true, error: null });
+    try {
+      await openWeb(websiteSignInUrl(email));
+    } finally {
+      this.set({ busy: false });
+      this.enterAsGuest();
     }
   }
 
@@ -169,6 +193,8 @@ export class AuthStore {
     const session = this.state.session;
     // Where signing in is a choice, signing out leaves you in the shop.
     if (config.signInFirst !== 'required') this.enterAsGuest();
+    // The number was this customer's; the next one on this phone gives their own.
+    void this.cart.setMobile(null);
     await this.forget();
     if (session) await api.signOut(session);
   }
@@ -180,7 +206,7 @@ export class AuthStore {
    */
   enterAsGuest() {
     this.set({ guest: true, error: null });
-    if (config.signInFirst === 'optional' || !api.signInAvailable) void writeJSON(keys.guest, true);
+    if (config.signInFirst === 'optional' || api.signInWay() !== 'app') void writeJSON(keys.guest, true);
   }
 
   dismissError() {
@@ -202,7 +228,7 @@ export function useAuth() {
   if (!store) throw new Error('useAuth needs an AuthProvider above it');
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   return useMemo(
-    () => ({ ...state, store, signedIn: !!state.session, available: api.signInAvailable }),
+    () => ({ ...state, store, signedIn: !!state.session, way: api.signInWay() }),
     [state, store],
   );
 }

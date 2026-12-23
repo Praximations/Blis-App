@@ -36,7 +36,27 @@ const PHOTOS: Record<string, number> = {
 /** The bundled photo of a section, if there is one. */
 export const sectionPhoto = (handle: string): number | null => PHOTOS[handle] ?? null;
 
+// The photos at the top of the website's homepage, "the Blis table", one a
+// day in the same order (Blis repo, templates/index.json: the hero's
+// portrait_image). They live in the shop's Files, where they can be renamed
+// or deleted; `npm run doctor` checks them, and Home then shows homeTable.
+export const HOME_TABLES = [
+  'blis-table-week-grove-portrait.webp',
+  'blis-table-week-terrace-portrait.webp',
+  'blis-table-week-harbor-portrait.webp',
+  'blis-table-week-farmhouse-portrait.webp',
+  'blis-table-week-headland-portrait.webp',
+  'blis-table-week-glasshouse-portrait.webp',
+  'blis-table-week-bakehouse-portrait.webp',
+];
+/** The first of them, shipped in the app: for when the day's own can't be shown. */
+export const homeTable = require('@/assets/images/home-table.webp') as number;
+
 export const logoHorizontal = require('@/assets/images/logo-horizontal.png') as number;
 export const logoStacked = require('@/assets/images/logo-stacked.png') as number;
-/** The coastal watercolour along the foot of the sign-in page, as on the website's sign-in sheet. */
-export const welcomeCoast = require('@/assets/images/welcome-coast.jpg') as number;
+// The sign-in page's foot, as on the website's sign-in pop-up
+// (snippets/sign-in-dialog.liquid): the paper's wavy edge with its gold
+// line, and the two drawings, a small sun and the window on the sea.
+export const signInWave = require('@/assets/images/sign-in-wave.png') as number;
+export const signInSun = require('@/assets/images/sign-in-sun.png') as number;
+export const signInWindow = require('@/assets/images/sign-in-window.png') as number;

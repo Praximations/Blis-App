@@ -103,6 +103,12 @@ export async function getRecommendations(handle: string): Promise<ProductSummary
   return data.productRecommendations ?? [];
 }
 
+/** What can be bought first, what is sold out after it; each in the order it came. */
+export const soldOutLast = (products: ProductSummary[]): ProductSummary[] => [
+  ...products.filter((p) => p.availableForSale),
+  ...products.filter((p) => !p.availableForSale),
+];
+
 export async function getProductsById(ids: string[]): Promise<ProductSummary[]> {
   if (!ids.length) return [];
   const data = await storefront<{ nodes: (ProductSummary | null)[] }>(q.PRODUCTS_BY_ID, { ids: ids.slice(0, 50) });

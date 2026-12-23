@@ -86,7 +86,7 @@ describe('where the pickup place is', () => {
   it('the rules shipped in the app carry the pin', () => {
     const [place] = pickupPlaces(BUNDLED_RULES);
     expect(place).toMatchObject({ name: 'Swank Farmers Market', days: 'Saturday', hours: '10 am – 1 pm', orderBy: 'Thursday noon' });
-    expect(place.address).toBe(swank.address);
+    expect(place.address).toBe(`${swank.address}, 33470`);
     expect(place.coordinates).toEqual(swank.coordinates);
   });
 

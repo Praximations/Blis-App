@@ -33,12 +33,22 @@ store and release setup is in [docs/SETUP.md](docs/SETUP.md).
 - Shopify's cart warnings are handled in one place, `CartStore.settle`
   (`src/state/cart.tsx`): empty lines out, only the remark about the lines
   the change touched, in the basket's words.
+- **The tip and the $15 fee are cart lines, not items**
+  (`src/delivery/extras.ts`). Screens use `items` and `count` from
+  `useCart()`; anything reading `cart.lines` itself goes through
+  `itemLines()`. Only `DeliveryStore` puts them in and takes them out, and
+  checkout waits until the fee is settled.
+- **Every basket is asked where it is going**: a delivery day, a pickup day,
+  or shipping. The app books a day, never a time window. If nobody can say
+  whether something may be shipped (`shippingUnknown`), it isn't.
 - **Whether the sign-in page comes first is decided in one place**,
-  `src/state/gate.ts` (`gateFor`, from `EXPO_PUBLIC_SIGN_IN_FIRST`, whether
-  there is a client id, and the session). The root layout closes the shop's
+  `src/state/gate.ts` (`gateFor`, from `EXPO_PUBLIC_SIGN_IN_FIRST`, how
+  people sign in (`signInWay`: in the app, or on the website when there is
+  no client id), and the session). The root layout closes the shop's
   screens with it; a new top-level screen goes inside that `Stack.Protected`
-  unless it must be reachable signed out. The gate never closes a build
-  that has no way to sign in.
+  unless it must be reachable signed out. The page always has a
+  way past it in a build that can't sign people in itself. The page looks
+  like the website's pop-up (Blis repo, `snippets/sign-in-dialog.liquid`).
 - **Movement is small, and in one place**: `src/lib/motion.ts` (springs,
   the "pop", "Reduce Motion"). Something to tap is a `Tappable` (it gives
   under the finger); a choice from the foot of the screen is a `Sheet`

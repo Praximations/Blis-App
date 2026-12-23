@@ -29,7 +29,7 @@ const day = (extra: Partial<DeliveryDay> = {}): DeliveryDay => ({
   location: 'Swank Farmers Market',
   locationId: '',
   details: '10 am – 1 pm · 14311 North Road, Loxahatchee Groves',
-  windows: [],
+  cutoffTime: null,
   ...extra,
 });
 

@@ -3,6 +3,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect, useRef } from 'react';
 import { Animated, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenError } from '@/components/ScreenError';
 import { pop, useAnimated, useReduceMotion } from '@/lib/motion';
@@ -40,14 +41,16 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 
 export default function TabsLayout() {
   const { count } = useCart();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.gold700,
         tabBarInactiveTintColor: colors.ink600,
-        tabBarLabelStyle: { fontFamily: fonts.label, fontSize: 10.5, letterSpacing: 0.4 },
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.linen400 },
+        tabBarLabelStyle: { fontFamily: fonts.label, fontSize: 10.5, lineHeight: 14, letterSpacing: 0.4 },
+        // A little taller than usual (49): there the tail of "Shop" is cut off.
+        tabBarStyle: { height: 55 + insets.bottom, backgroundColor: colors.white, borderTopColor: colors.linen400 },
         tabBarBadgeStyle: { backgroundColor: colors.gold500, color: colors.white, fontFamily: fonts.labelBold, fontSize: 10.5 },
         tabBarHideOnKeyboard: true,
         sceneStyle: { backgroundColor: colors.white },

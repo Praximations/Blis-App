@@ -59,7 +59,7 @@ describe('pickup places', () => {
         name: 'Swank Farmers Market',
         days: 'Saturday',
         hours: '10 am – 1 pm',
-        address: 'Swank Farmers Market, 14311 North Road, Loxahatchee Groves',
+        address: 'Swank Farmers Market, 14311 North Road, Loxahatchee Groves, 33470',
         orderBy: 'Thursday noon',
         // The pin, for Waze.
         coordinates: { latitude: 26.737397, longitude: -80.268631 },

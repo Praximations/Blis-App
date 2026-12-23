@@ -14,11 +14,13 @@ jest.mock('@/config', () => {
 });
 jest.mock('@/shopify/customer', () => ({
   ...jest.requireActual('@/shopify/customer'),
-  signInAvailable: true,
+  signInWay: () => 'app',
+  prepareSignIn: jest.fn(async () => undefined),
+  subscribeToNews: jest.fn(async () => undefined),
   signIn: jest.fn(),
   signOut: jest.fn(async () => undefined),
   getCustomer: jest.fn(),
-  getOrders: jest.fn(async () => ({ orders: [], next: null })),
+  getOrders: jest.fn(async () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null } })),
 }));
 
 const shopify = jest.requireMock('@/shopify/customer') as { signIn: jest.Mock; getCustomer: jest.Mock };

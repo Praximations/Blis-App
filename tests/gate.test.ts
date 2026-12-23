@@ -4,7 +4,7 @@ import { gateFor, skipFor, type GateSetup } from '@/state/gate';
 const session = { accessToken: 'a', refreshToken: null, idToken: null, expiresAt: 0 };
 const nobody = { ready: true, session: null, guest: false };
 // A build for customers, with sign-in set up.
-const shipped: GateSetup = { mode: 'required', canSignIn: true, dev: false };
+const shipped: GateSetup = { mode: 'required', way: 'app', dev: false };
 
 describe('the setting (EXPO_PUBLIC_SIGN_IN_FIRST)', () => {
   it('is required on phones unless it says otherwise', () => {
@@ -44,17 +44,16 @@ describe('does the app open on the sign-in page?', () => {
     expect(gateFor({ ready: false, session: null, guest: false }, { ...shipped, mode: 'off' })).toBe('open');
   });
 
-  it('never locks customers out of a shop they have no way to sign in to', () => {
-    expect(gateFor(nobody, { mode: 'required', canSignIn: false, dev: false })).toBe('open');
+  it('shows, but never locks anyone out, where signing in happens on the website', () => {
+    // The app isn't told who signed in there, so it can't insist.
+    const website: GateSetup = { mode: 'required', way: 'website', dev: false };
+    expect(gateFor(nobody, website)).toBe('welcome');
+    expect(skipFor(website)).toBe('choice');
+    expect(gateFor({ ...nobody, guest: true }, website)).toBe('open');
+    expect(gateFor(nobody, { ...website, mode: 'off' })).toBe('open');
   });
 
-  it('still shows while developing, with a way in', () => {
-    // Before sign-in is set up, so the page can be seen…
-    const notSetUp: GateSetup = { mode: 'required', canSignIn: false, dev: true };
-    expect(gateFor(nobody, notSetUp)).toBe('welcome');
-    expect(skipFor(notSetUp)).toBe('development');
-    // …and in Expo Go, where sign-in can't finish.
-    expect(skipFor({ mode: 'required', canSignIn: true, dev: true })).toBe('development');
-    expect(gateFor({ ...nobody, guest: true }, notSetUp)).toBe('open');
+  it('leaves developers a way in', () => {
+    expect(skipFor({ ...shipped, dev: true })).toBe('development');
   });
 });

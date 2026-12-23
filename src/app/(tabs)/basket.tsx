@@ -1,5 +1,5 @@
-// The basket: lines, the delivery choice when the food needs one, a
-// discount code, the subtotal and the way to checkout.
+// The basket: its lines, where it is going, a discount code, the totals and
+// the way to checkout.
 
 import Feather from '@expo/vector-icons/Feather';
 import { router, useFocusEffect } from 'expo-router';
@@ -14,6 +14,7 @@ import { Field } from '@/components/Field';
 import { EmptyState, Loading } from '@/components/States';
 import { Text } from '@/components/Text';
 import { linkPickupOrders } from '@/arrival/link';
+import { extraLine, FEE_HANDLE, TIP_HANDLE } from '@/delivery/extras';
 import { chosenDay, needsDelivery } from '@/delivery/select';
 import { openCheckout } from '@/lib/checkout';
 import { formatMoney } from '@/lib/money';
@@ -25,7 +26,7 @@ import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
 
 export default function BasketScreen() {
   const insets = useSafeAreaInsets();
-  const { cart, ready, pending, store, count } = useCart();
+  const { cart, items, ready, pending, store, count } = useCart();
   const delivery = useDelivery();
   const auth = useAuth();
   const pickups = usePickups();
@@ -111,8 +112,7 @@ export default function BasketScreen() {
     );
   }
 
-  const lines = cart?.lines.nodes ?? [];
-  if (!lines.length) {
+  if (!items.length) {
     return (
       <View style={[styles.screen, top]}>
         <EmptyState
@@ -125,7 +125,12 @@ export default function BasketScreen() {
     );
   }
 
-  const needsChoice = delivery.needsDelivery && !delivery.canCheckout;
+  const needsChoice = delivery.needsDelivery && delivery.needs !== '';
+  const closed = needsChoice || !delivery.canCheckout;
+  const extras = [
+    { label: 'Outside delivery zone', line: extraLine(cart, FEE_HANDLE) },
+    { label: 'Driver tip', line: extraLine(cart, TIP_HANDLE) },
+  ];
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -142,7 +147,7 @@ export default function BasketScreen() {
           </View>
 
           <View style={styles.lines}>
-            {lines.map((line, index) => (
+            {items.map((line, index) => (
               <View key={line.id} style={index ? styles.lineRule : null}>
                 <CartLineItem line={line} />
               </View>
@@ -154,16 +159,25 @@ export default function BasketScreen() {
           <Discounts />
 
           <View style={styles.summary}>
+            {extras.map(({ label, line }) =>
+              line ? (
+                <View key={label} style={styles.extraRow}>
+                  <Text style={styles.extra}>{label}</Text>
+                  <Text style={styles.extra}>{formatMoney(line.cost.totalAmount, { trailingZeros: true })}</Text>
+                </View>
+              ) : null,
+            )}
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Subtotal</Text>
               <Text style={styles.total}>{formatMoney(cart!.cost.subtotalAmount, { trailingZeros: true })}</Text>
             </View>
-            <Text variant="hint">Shipping and taxes are calculated at checkout.</Text>
+            <Text variant="hint">{delivery.shipping ? 'Shipping and taxes are' : 'Taxes are'} calculated at checkout.</Text>
             <Button
-              label="Continue to checkout"
+              // What is still missing, in the button's own words, as on the website.
+              label={!needsChoice ? 'Continue to checkout' : delivery.needs === 'address' ? 'Add your ZIP code' : 'Choose a day'}
               onPress={checkout}
               loading={checkingOut}
-              disabled={needsChoice || pending > 0}
+              disabled={closed || pending > 0}
               wide
               style={styles.checkout}
               testID="checkout"
@@ -267,6 +281,8 @@ const styles = StyleSheet.create({
   appliedText: { fontFamily: fonts.label, fontSize: 12.5, letterSpacing: 0.6, color: colors.gold900 },
   summary: { backgroundColor: colors.linen100, borderRadius: radius.xl, padding: 18, gap: 8 },
   totalRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  extraRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  extra: { fontFamily: fonts.text, fontSize: 14.5, lineHeight: 20, color: colors.ink600, fontVariant: ['tabular-nums'] },
   totalLabel: { fontFamily: fonts.label, fontSize: 15, color: colors.ink900 },
   total: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 30, color: colors.price, fontVariant: ['tabular-nums'] },
   checkout: { marginTop: 8, minHeight: 54 },

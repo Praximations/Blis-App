@@ -41,6 +41,18 @@ export const milk: FakeProduct = {
   variants: [{ id: 'gid://shopify/ProductVariant/21', title: 'Default Title', price: 19.75, stock: 3 }],
 };
 const products = [honey, milk];
+/** The two unlisted products behind the driver tip and the outside delivery zone fee: in no list, but they go in a cart. */
+const extra = (n: number, handle: string, title: string, price: number): FakeProduct => ({
+  id: `gid://shopify/Product/${n}`,
+  handle,
+  title,
+  productType: '',
+  tags: [],
+  variants: [{ id: `gid://shopify/ProductVariant/${n}1`, title: 'Default Title', price, stock: 1000 }],
+});
+const fee = extra(8, 'outside-delivery-zone', 'Outside delivery zone', 15);
+const tip = extra(9, 'driver-tip', 'Driver tip', 1);
+const everything = [...products, fee, tip];
 
 const variantOut = (v: FakeVariant) => ({
   id: v.id,
@@ -77,21 +89,23 @@ const full = (p: FakeProduct) => ({
 });
 
 export class FakeShop {
-  cart: { id: string; lines: { id: string; variantId: string; quantity: number }[]; attributes: { key: string; value: string }[]; discountCodes: { code: string; applicable: boolean }[] } | null = null;
+  cart: { id: string; lines: { id: string; variantId: string; quantity: number; attributes?: { key: string; value: string }[] }[]; attributes: { key: string; value: string }[]; discountCodes: { code: string; applicable: boolean }[] } | null = null;
   /** Every operation asked for, in order. */
   calls: { name: string; variables: Record<string, unknown> }[] = [];
   private nextLine = 1;
+  /** Set to have the Blis Delivery app installed: whether everything in the basket can be shipped. */
+  deliveryApp: { ships: boolean } | null = null;
 
   private cartOut() {
     const c = this.cart;
     if (!c) return null;
     const lines = c.lines.map((l) => {
-      const product = products.find((p) => p.variants.some((v) => v.id === l.variantId))!;
+      const product = everything.find((p) => p.variants.some((v) => v.id === l.variantId))!;
       const variant = product.variants.find((v) => v.id === l.variantId)!;
       return {
         id: l.id,
         quantity: l.quantity,
-        attributes: [],
+        attributes: l.attributes ?? [],
         cost: { totalAmount: usd(variant.price * l.quantity), subtotalAmount: usd(variant.price * l.quantity), amountPerQuantity: usd(variant.price), compareAtAmountPerQuantity: null },
         merchandise: {
           id: variant.id,
@@ -120,7 +134,7 @@ export class FakeShop {
   private addLines(wanted: { merchandiseId: string; quantity: number }[]) {
     const warnings: { code: string; message: string; target: string }[] = [];
     for (const w of wanted) {
-      const variant = products.flatMap((p) => p.variants).find((v) => v.id === w.merchandiseId);
+      const variant = everything.flatMap((p) => p.variants).find((v) => v.id === w.merchandiseId);
       if (!variant) continue;
       let line = this.cart!.lines.find((l) => l.variantId === variant.id);
       if (!line) {
@@ -170,6 +184,8 @@ export class FakeShop {
         return { search: { totalCount: 1, nodes: [summary(honey)], pageInfo: { hasNextPage: false, endCursor: null } } };
       case 'PredictiveSearch':
         return { predictiveSearch: { queries: [{ text: 'honey' }], collections: [], products: [{ id: honey.id, handle: honey.handle, title: honey.title, featuredImage: image(honey.handle), priceRange: { minVariantPrice: usd(16) } }] } };
+      case 'Extras':
+        return { fee: full(fee), tip: full(tip) };
       case 'Shop':
         return { shop: { name: 'Blis Farms', description: null, privacyPolicy: null, refundPolicy: null, shippingPolicy: null, termsOfService: null } };
       case 'Cart':
@@ -184,7 +200,7 @@ export class FakeShop {
         for (const change of v.lines as { id: string; quantity: number }[]) {
           const line = this.cart!.lines.find((l) => l.id === change.id);
           if (!line) continue;
-          const stock = products.flatMap((p) => p.variants).find((x) => x.id === line.variantId)!.stock;
+          const stock = everything.flatMap((p) => p.variants).find((x) => x.id === line.variantId)!.stock;
           line.quantity = Math.min(change.quantity, stock);
           if (change.quantity > stock) warnings.push({ code: 'MERCHANDISE_NOT_ENOUGH_STOCK', message: 'Not enough.', target: line.id });
         }
@@ -212,14 +228,39 @@ export class FakeShop {
   /** `fetch`, as the app calls it. */
   fetch = async (url: string, init?: { body?: string }) => {
     const respond = (status: number, body: unknown, type = 'application/json') => ({ ok: status < 400, status, headers: new Headers({ 'content-type': type }), json: async () => body, text: async () => '' });
-    // The Blis Delivery app isn't installed: Shopify answers with its own "not found" page.
-    if (!String(url).includes('/graphql.json')) return respond(404, null, 'text/html');
+    if (!String(url).includes('/graphql.json')) return this.delivery(String(url), respond);
     const { query, variables = {} } = JSON.parse(init?.body ?? '{}') as { query: string; variables?: Record<string, unknown> };
     const name = /(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '';
     this.calls.push({ name, variables });
     const data = this.answer(name, variables);
     return data ? respond(200, { data }) : respond(200, { errors: [{ message: `The fake shop has no answer for ${name}` }] });
   };
+
+  /** The Blis Delivery app; without it Shopify answers with its own "not found" page. */
+  private delivery(url: string, respond: (status: number, body: unknown, type?: string) => unknown) {
+    if (!this.deliveryApp) return respond(404, null, 'text/html');
+    if (url.includes('/config')) return respond(200, { methods: ['DELIVERY', 'PICKUP', 'SHIPPING'], pickupLocations: [], showFor: 'local' });
+    if (url.includes('/hold')) return respond(409, { error: 'slot_unavailable' });
+    const zip = new URL(url).searchParams.get('zip');
+    // Six Sundays from the next one that can still be ordered for.
+    const from = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+    const sunday = from + ((7 - new Date(from).getUTCDay()) % 7 || 7) * 86_400_000 + 7 * 86_400_000;
+    const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+    const dates = [0, 1, 2, 3].map((week) => ({ date: iso(sunday + week * 7 * 86_400_000), cutoff: `${iso(sunday + week * 7 * 86_400_000 - 3 * 86_400_000)}T12:00` }));
+    const zone = zip === '33062' ? { id: 'z2', name: 'North Broward' } : zip === '33432' ? { id: 'z1', name: 'Boca Raton' } : null;
+    return respond(200, {
+      methods: this.deliveryApp.ships ? ['DELIVERY', 'PICKUP', 'SHIPPING'] : ['DELIVERY', 'PICKUP'],
+      localOnly: this.deliveryApp.ships ? [] : ['21'],
+      delivery: zip ? { eligible: !!zone, postalCode: zip, zone, dates: zone ? dates : [] } : null,
+      pickup: null,
+    });
+  }
+
+  /** How much of the tip (in dollars) or the fee is in the cart. */
+  extra(handle: 'driver-tip' | 'outside-delivery-zone') {
+    const variant = (handle === 'driver-tip' ? tip : fee).variants[0].id;
+    return this.cart?.lines.find((l) => l.variantId === variant)?.quantity ?? 0;
+  }
 
   attribute(key: string) {
     return this.cart?.attributes.find((a) => a.key === key)?.value ?? '';

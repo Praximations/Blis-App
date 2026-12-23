@@ -24,6 +24,7 @@ import { orderDate } from '@/lib/dates';
 import type { Destination } from '@/lib/directions';
 import { openWeb } from '@/lib/links';
 import { formatMoney } from '@/lib/money';
+import { orderAgainLines } from '@/delivery/extras';
 import { getOrder, orderStatus } from '@/shopify/customer';
 import { imageUrl } from '@/shopify/storefront';
 import type { Money } from '@/shopify/types';
@@ -80,9 +81,7 @@ export default function OrderScreen() {
 
   const orderAgain = async () => {
     if (!order || again === 'adding') return;
-    const lines = order.lineItems.nodes
-      .filter((line) => line.variantId)
-      .map((line) => ({ merchandiseId: line.variantId as string, quantity: line.quantity }));
+    const lines = orderAgainLines(order);
     if (!lines.length) return;
     setAgain('adding');
     try {

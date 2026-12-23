@@ -5,7 +5,6 @@
 // the basket falls back to the rules on the phone.
 
 import { config } from '@/config';
-import type { TimeWindow } from './types';
 
 const base = `${config.storeUrl}${config.deliveryProxyPath.replace(/\/+$/, '')}`;
 
@@ -32,12 +31,11 @@ export interface AppDate {
   date: string;
   cutoff: string;
   cutoffLabel?: string;
-  slots: TimeWindow[];
 }
 
 export interface AppAvailability {
   methods: string[];
-  /** Line ids (product:variant) that can't be shipped. */
+  /** The variants in the basket that can't be shipped. */
   localOnly: string[];
   delivery: {
     eligible: boolean;
@@ -120,14 +118,16 @@ export type HoldResult =
   /**
    * full: the day (or window) filled up or closed since it was shown.
    * gone: the address or pickup place is no longer served.
+   * no-window: the app is set to ask for a time window as well (its "Let
+   *   customers pick a time window too") and won't hold a day without one.
+   *   The shop books the day only: the day stands, unheld.
    * unreachable: the app didn't answer; the order is checked when it arrives.
    */
-  | { ok: false; reason: 'full' | 'gone' | 'unreachable' };
+  | { ok: false; reason: 'full' | 'gone' | 'no-window' | 'unreachable' };
 
 export interface HoldRequest {
   method: 'DELIVERY' | 'PICKUP';
   date: string;
-  slot?: string | null;
   zip?: string | null;
   location?: string | null;
   lines: string;
@@ -137,7 +137,6 @@ export interface HoldRequest {
 /** Reserves the chosen day for 15 minutes; the order confirms it. */
 export async function placeHold(hold: HoldRequest): Promise<HoldResult> {
   const body: Record<string, string> = { method: hold.method, date: hold.date, lines: hold.lines };
-  if (hold.slot) body.slot = hold.slot;
   if (hold.previous) body.previous = hold.previous;
   if (hold.method === 'PICKUP' && hold.location) body.location = hold.location;
   if (hold.method === 'DELIVERY' && hold.zip) body.zip = hold.zip;
@@ -151,7 +150,11 @@ export async function placeHold(hold: HoldRequest): Promise<HoldResult> {
     const answer = await json<{ token?: string | null }>(response);
     return { ok: true, token: answer?.token ?? null };
   }
-  return { ok: false, reason: response.status === 409 ? 'full' : response.status === 422 ? 'gone' : 'unreachable' };
+  if (response.status === 409) {
+    const why = await json<{ error?: string }>(response);
+    return { ok: false, reason: why?.error === 'slot_unavailable' ? 'no-window' : 'full' };
+  }
+  return { ok: false, reason: response.status === 422 ? 'gone' : 'unreachable' };
 }
 
 export async function releaseHold(token: string): Promise<void> {

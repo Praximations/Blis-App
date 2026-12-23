@@ -233,6 +233,14 @@ export const DELIVERY_RULES = /* GraphQL */ `
   }
 `;
 
+/** The driver tip and the outside delivery zone fee: unlisted products (src/delivery/extras.ts). */
+export const EXTRAS = /* GraphQL */ `
+  query Extras($fee: String!, $tip: String!) {
+    fee: product(handle: $fee) { variants(first: 1) { nodes { id availableForSale price { ${MONEY} } } } }
+    tip: product(handle: $tip) { variants(first: 1) { nodes { id availableForSale price { ${MONEY} } } } }
+  }
+`;
+
 // ─── Cart ───────────────────────────────────────────────────────────────────
 
 export const CART = /* GraphQL */ `

@@ -11,6 +11,7 @@ import { pickupPlaces, type Coordinates } from '@/delivery/places';
 import type { Rules } from '@/delivery/types';
 import { orderDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { isExtraProduct, orderAgainLines } from '@/delivery/extras';
 import type { Order } from '@/shopify/customer';
 
 export const CAR_LIMITS = {
@@ -92,10 +93,8 @@ function statusOf(order: Order): string {
 }
 
 function carOrder(order: Order): CarOrder {
-  const lines = order.lineItems.nodes
-    .filter((line) => line.variantId && line.quantity > 0)
-    .map((line) => ({ merchandiseId: line.variantId as string, quantity: line.quantity }));
-  const count = order.lineItems.nodes.reduce((sum, line) => sum + line.quantity, 0);
+  const lines = orderAgainLines(order);
+  const count = order.lineItems.nodes.filter((line) => !isExtraProduct(line.productId)).reduce((sum, line) => sum + line.quantity, 0);
   return {
     id: order.id,
     title: `Order ${order.name}`,

@@ -60,13 +60,6 @@ export interface Rules {
   ownCutoffMatch?: string;
 }
 
-export interface TimeWindow {
-  /** "09:00-12:00" */
-  key: string;
-  /** "9 am – 12 pm" */
-  label: string;
-}
-
 /** A day the customer can choose. */
 export interface DeliveryDay {
   /** "2026-11-18" */
@@ -80,11 +73,11 @@ export interface DeliveryDay {
   monthDay: string;
   /** "Sunday at noon" */
   cutoffLabel: string;
+  /** The same as a number on the shop's clock (days.ts: shopClock); null when it isn't known. */
+  cutoffTime: number | null;
   location: string;
   locationId: string;
   details: string;
-  /** Time windows to choose from; empty when the day is booked as a whole. */
-  windows: TimeWindow[];
 }
 
 /** Which order-by times count: the day's, the products' own, or the earlier of the two. */
@@ -95,6 +88,15 @@ export interface DayLimit {
   name: string;
   /** 0 = Sunday. */
   days: number[];
+}
+
+/** A product in the basket that has to be ordered further ahead than the day itself asks. */
+export interface OrderRule {
+  name: string;
+  /** Ordered by this weekday at noon (0 = Sunday), for the week's deliveries… */
+  by: number | null;
+  /** …or this many days before the day. */
+  daysBefore: number | null;
 }
 
 /** What the customer chose, as kept on the phone. */
@@ -108,8 +110,6 @@ export interface DeliveryChoice {
   method: 'delivery' | 'pickup';
   /** ISO date of the chosen day. */
   date: string | null;
-  /** Key of the chosen time window. */
-  window: string | null;
 }
 
 export const EMPTY_CHOICE: DeliveryChoice = {
@@ -119,5 +119,4 @@ export const EMPTY_CHOICE: DeliveryChoice = {
   eligible: null,
   method: 'delivery',
   date: null,
-  window: null,
 };

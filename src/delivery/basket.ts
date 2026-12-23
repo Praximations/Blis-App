@@ -5,8 +5,9 @@
 
 import { numericId } from '@/shopify/storefront';
 import type { Cart, CartLine } from '@/shopify/types';
-import { tagWeekdays } from './days';
-import type { CutoffMode, DayLimit, DeliveryChoice, DeliveryDay, TimeWindow } from './types';
+import { tagOrderRules, tagWeekdays } from './days';
+import { itemLines } from './extras';
+import type { CutoffMode, DayLimit, DeliveryChoice, DeliveryDay, OrderRule } from './types';
 
 /** The tag the Blis Delivery app reads for "can't be shipped". */
 export const LOCAL_ONLY_TAG = 'local-delivery-only';
@@ -23,15 +24,19 @@ export function isLocalOnly(product: LocalOnlyProduct | null | undefined): boole
   return product.tags.some((tag) => tag.toLowerCase().trim() === LOCAL_ONLY_TAG);
 }
 
-// (A line of quantity 0 is what a sold-out product leaves behind; it is not in the basket.)
-const lines = (cart: Cart | null) => (cart?.lines.nodes ?? []).filter((line) => line.quantity > 0);
-
 export const localOnlyLines = (cart: Cart | null): CartLine[] =>
-  lines(cart).filter((line) => isLocalOnly(line.merchandise.product));
+  itemLines(cart).filter((line) => isLocalOnly(line.merchandise.product));
+
+/**
+ * Did Shopify say of every line whether it can be shipped? It only does for
+ * an app with a Storefront token: without one the field isn't asked for.
+ */
+export const shippingKnown = (cart: Cart | null) =>
+  itemLines(cart).every((line) => line.merchandise.product.localDeliveryOnly !== undefined);
 
 /** "productId:variantId:quantity,…": the basket as the delivery app wants it. */
 export function lineRefs(cart: Cart | null): string {
-  return lines(cart)
+  return itemLines(cart)
     .slice(0, 100)
     .map((line) => `${numericId(line.merchandise.product.id)}:${numericId(line.merchandise.id)}:${line.quantity}`)
     .join(',');
@@ -41,7 +46,7 @@ export function lineRefs(cart: Cart | null): string {
 export function dayLimits(cart: Cart | null, prefix = 'delivery-day:'): DayLimit[] {
   const seen = new Set<string>();
   const limits: DayLimit[] = [];
-  for (const line of lines(cart)) {
+  for (const line of itemLines(cart)) {
     const days = tagWeekdays(line.merchandise.product.tags, prefix);
     if (!days.length) continue;
     const name = line.merchandise.product.title;
@@ -51,6 +56,17 @@ export function dayLimits(cart: Cart | null, prefix = 'delivery-day:'): DayLimit
     limits.push({ name, days });
   }
   return limits;
+}
+
+/** Products tagged order-by:<weekday> or order-days-before:<n>. */
+export function orderRules(cart: Cart | null): OrderRule[] {
+  const seen = new Set<string>();
+  return itemLines(cart)
+    .flatMap((line) => tagOrderRules(line.merchandise.product.title, line.merchandise.product.tags))
+    .filter((rule) => {
+      const key = JSON.stringify(rule);
+      return seen.has(key) ? false : !!seen.add(key);
+    });
 }
 
 /** Does this product have its own order-by times (a product type or tag: "Beef")? */
@@ -63,7 +79,7 @@ export function hasOwnCutoff(product: { productType: string; tags: string[] }, m
 
 /** The shop's order-by times, the products' own (only those products), or the earlier of the two (a mix). */
 export function cutoffMode(cart: Cart | null, match: string | undefined): CutoffMode {
-  const all = lines(cart);
+  const all = itemLines(cart);
   const own = all.filter((line) => hasOwnCutoff(line.merchandise.product, match)).length;
   if (!own) return 'general';
   return own === all.length ? 'own' : 'both';
@@ -94,18 +110,24 @@ export const DELIVERY_ATTRIBUTES = [
   '_blis_hold',
 ] as const;
 
-/** The attributes for a choice; an empty value means "not set". */
+/**
+ * The attributes for a choice; an empty value means "not set". `shipping`:
+ * it goes by post, which the delivery app has to be told, or it would look
+ * for its day.
+ */
 export function deliveryAttributes(
   day: DeliveryDay | null,
   choice: Pick<DeliveryChoice, 'area' | 'zip'>,
-  slot: TimeWindow | null,
   hold: string | null,
+  shipping = false,
 ): Record<string, string> {
+  if (shipping) return { 'Delivery method': 'Shipping', _blis_method: 'SHIPPING' };
   const pickup = !!day && day.pickup;
   return {
     'Delivery date': day ? day.iso : '',
     'Delivery day': day ? day.label : '',
-    'Delivery time': day && slot ? slot.label : '',
+    // No time is asked for; cleared on baskets that still have one.
+    'Delivery time': '',
     'Delivery method': day ? (pickup ? `Pickup${day.location ? ` at ${day.location}` : ''}` : 'Local delivery') : '',
     'Delivery area': day && !pickup ? (choice.area ?? '') : '',
     'Delivery ZIP': day && !pickup ? (choice.zip ?? '') : '',
@@ -116,7 +138,7 @@ export function deliveryAttributes(
     _blis_date: day ? day.iso : '',
     _blis_zip: day && !pickup ? (choice.zip ?? '') : '',
     _blis_location: pickup ? day.locationId || day.location : '',
-    _blis_slot: day && slot ? slot.key : '',
+    _blis_slot: '',
     _blis_hold: day ? (hold ?? '') : '',
   };
 }

@@ -11,6 +11,7 @@ jest.mock('@/lib/storage', () => ({
   readJSON: jest.fn(),
   writeJSON: jest.fn(),
 }));
+jest.mock('@/lib/links', () => ({ openWeb: jest.fn() }));
 jest.mock('@/shopify/customer', () => {
   // The real error class, so `instanceof` works; everything that talks to Shopify is a stand-in.
   class CustomerError extends Error {
@@ -24,7 +25,9 @@ jest.mock('@/shopify/customer', () => {
   }
   return {
     CustomerError,
-    signInAvailable: true,
+    signInWay: jest.fn(),
+    prepareSignIn: jest.fn(),
+    subscribeToNews: jest.fn(),
     signIn: jest.fn(),
     signOut: jest.fn(),
     refresh: jest.fn(),
@@ -40,7 +43,7 @@ const remembered = new Map<string, unknown>();
 
 /** What the phone's keychain holds. */
 const keychain = new Map<string, unknown>();
-const basket = { setBuyer: jest.fn(async () => undefined) };
+const basket = { setBuyer: jest.fn(async () => undefined), setMobile: jest.fn(async () => undefined) };
 const customer = { id: 'gid://shopify/Customer/1', firstName: 'Dana', lastName: null, displayName: 'Dana', emailAddress: { emailAddress: 'dana@example.com' }, phoneNumber: null, defaultAddress: null };
 
 const session = (accessToken: string, minutes: number) => ({ accessToken, refreshToken: 'refresh-1', idToken: 'id-1', expiresAt: Date.now() + minutes * 60_000 });
@@ -78,6 +81,7 @@ beforeEach(() => {
     else remembered.set(key, value);
   });
   shopify.getCustomer.mockResolvedValue(customer);
+  shopify.signInWay.mockReturnValue('app');
 });
 
 describe('starting', () => {
@@ -226,5 +230,36 @@ describe('signing in and out', () => {
     expect(keychain.size).toBe(0);
     expect(basket.setBuyer).toHaveBeenLastCalledWith(null);
     expect(shopify.signOut).toHaveBeenCalledWith(expect.objectContaining({ idToken: 'id-1' }));
+  });
+});
+
+describe('the newsletter box', () => {
+  it('counts once signed in, and only when ticked', async () => {
+    shopify.signIn.mockResolvedValue(session('access-1', 60));
+    const store = await start();
+    await store.signIn('dana@example.com');
+    expect(shopify.subscribeToNews).not.toHaveBeenCalled();
+    await store.signIn('dana@example.com', { news: true });
+    expect(shopify.subscribeToNews).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'access-1' }));
+    shopify.subscribeToNews.mockClear();
+    shopify.signIn.mockResolvedValue(null);
+    await store.signIn('dana@example.com', { news: true });
+    expect(shopify.subscribeToNews).not.toHaveBeenCalled();
+  });
+});
+
+describe('without a way to sign in inside the app', () => {
+  const web = jest.requireMock('@/lib/links') as { openWeb: jest.Mock };
+  beforeEach(() => shopify.signInWay.mockReturnValue('website'));
+
+  it("opens the website's sign-in with the email, then the shop, without claiming to know who it is", async () => {
+    const store = await start();
+    await store.signInOnWebsite('dana+farm@example.com');
+    expect(web.openWeb).toHaveBeenCalledWith(
+      'https://blisfarms.com/customer_authentication/login?return_to=%2Fpages%2Faccount&login_hint=dana%2Bfarm%40example.com&login_hint_mode=submit',
+    );
+    expect(store.getState()).toMatchObject({ busy: false, session: null, customer: null, guest: true });
+    // …and doesn't ask again the next time the app opens.
+    expect((await start()).getState().guest).toBe(true);
   });
 });

@@ -10,14 +10,16 @@ import { FakeShop } from './fake-shop';
 
 jest.mock('@/shopify/customer', () => ({
   ...jest.requireActual('@/shopify/customer'),
-  signInAvailable: true,
+  signInWay: () => 'app',
+  prepareSignIn: jest.fn(async () => undefined),
+  subscribeToNews: jest.fn(async () => undefined),
   signIn: jest.fn(),
   signOut: jest.fn(async () => undefined),
   getCustomer: jest.fn(),
-  getOrders: jest.fn(async () => ({ orders: [], next: null })),
+  getOrders: jest.fn(async () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null } })),
 }));
 
-const shopify = jest.requireMock('@/shopify/customer') as { signIn: jest.Mock; signOut: jest.Mock; getCustomer: jest.Mock };
+const shopify = jest.requireMock('@/shopify/customer') as { signIn: jest.Mock; signOut: jest.Mock; getCustomer: jest.Mock; subscribeToNews: jest.Mock };
 const shop = new FakeShop();
 const wait = { timeout: 15000 };
 
@@ -60,12 +62,25 @@ it(`opens on the sign-in page, and on the shop once signed in (${Platform.OS})`,
   expect(screen.queryByText('Please enter a valid email address.')).toBeNull();
   await act(async () => fireEvent.press(screen.getByLabelText('Create an account')));
 
-  // An email address: Shopify takes it from there, and the shop opens.
+  // The mobile number can be left out, but not half filled in.
   await act(async () => fireEvent.changeText(screen.getByTestId('welcome-email'), ' dana@example.com '));
+  await act(async () => fireEvent.changeText(screen.getByTestId('welcome-phone'), '561555'));
+  expect(screen.getByTestId('welcome-phone').props.value).toBe('(561) 555');
+  await act(async () => fireEvent.press(screen.getByTestId('welcome-continue')));
+  expect(screen.getByText('Please check your mobile number: 10 digits, like (561) 555-0123.')).toBeTruthy();
+  expect(shopify.signIn).not.toHaveBeenCalled();
+  await act(async () => fireEvent.changeText(screen.getByTestId('welcome-phone'), '5615550123'));
+
+  // The newsletter is off until it is ticked.
+  expect(screen.getByTestId('welcome-news').props.accessibilityState).toMatchObject({ checked: false });
+  await act(async () => fireEvent.press(screen.getByTestId('welcome-news')));
+
+  // An email address: Shopify takes it from there, and the shop opens.
   await act(async () => fireEvent.press(screen.getByTestId('welcome-continue')));
   expect(shopify.signIn).toHaveBeenCalledWith('dana@example.com');
   await waitFor(() => expect(screen.getByText('Food with a story')).toBeTruthy(), wait);
   expect(screen.queryByText('Create your free account')).toBeNull();
+  expect(shopify.subscribeToNews).toHaveBeenCalledTimes(1);
 
   // Signed in, the sign-in page has nothing to offer: it sends you back.
   await act(async () => router.push('/welcome' as Href));
