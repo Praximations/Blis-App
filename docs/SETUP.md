@@ -305,10 +305,15 @@ Three things reviewers ask of a shop app:
   is essential). If that is the answer you get, put
   `EXPO_PUBLIC_SIGN_IN_FIRST=optional` in `.env`, build and submit again:
   the page still comes first, with a "Look around first" button under it.
-- **Account deletion.** It is in the app: Account → Delete my account, which
-  sends you the request by email. Erase the customer in the Shopify admin
-  when one arrives (Customers → the customer → More actions → Erase personal
-  data). If a reviewer wants deletion without an email, the screen
+- **Account deletion.** It is in the app (Account → Delete my account) and on
+  the website (`https://blisfarms.com/pages/delete-account`, the link Google
+  asks for). Both send the request to `marketing@blisfoods.com`, the address
+  in the privacy policy. When one arrives: check it comes from the address on
+  the account, then in the Shopify admin Customers → the customer → More
+  actions → Erase personal data. Shopify carries it out about 10 days later
+  and tells the Blis Delivery app, which clears its copy. Look at their
+  orders afterwards: if a mobile number is still under Additional details,
+  delete it there. If a reviewer wants deletion without an email, the screen
   (`src/app/delete-account.tsx`) can post to a form instead.
 - **Privacy answers.** The app itself collects nothing; Shopify handles
   name, email, address and payment at sign-in and checkout, and gets the
@@ -319,19 +324,33 @@ Three things reviewers ask of a shop app:
 - **Location "Always".** See [Arrival alerts at review](#arrival-alerts-at-review)
   below: what to write in the review notes.
 
-**Google.** Create a [Play Console](https://play.google.com/console)
-account ($25 once), create the app there, then:
+**Google.** All the texts, pictures and form answers are ready in
+[store/google-play/LISTING.md](../store/google-play/LISTING.md).
 
-```bash
-npx eas-cli@latest submit --platform android
-```
+1. **Open a [Play Console](https://play.google.com/console) account** ($25
+   once). An *organization* account needs a D-U-N-S number (free, up to 30
+   days). A *personal* account is quicker to open, but has to run a closed
+   test with at least 12 testers for 14 days in a row before it may publish.
+2. **Set two lines in `.env`** before building the first version:
+   `EXPO_PUBLIC_SIGN_IN_FIRST=optional` (the reviewer can look around
+   without an emailed code) and `EXPO_PUBLIC_ARRIVAL_ALERTS=ios` (no location
+   on Android, so none of Google's location forms; next section).
+3. **Build it**, and download the `.aab` file from the link at the end:
 
-A new personal Play account has to run a closed test with a group of
-testers before it may publish to everyone; Play Console says how many and
-for how long. A company account doesn't.
+   ```bash
+   npx eas-cli@latest build --profile production --platform android
+   ```
 
-Google also has a form of its own for location in the background, which
-has to be approved before a release with it goes out: next section.
+4. **Create the app** in Play Console, upload the `.aab` under Testing →
+   Internal testing, and install it from there once on a real phone.
+5. **Fill in** the store listing and App content from LISTING.md.
+6. **Production → Create new release**, add the same build, send it for
+   review.
+
+Later versions can be uploaded with `npx eas-cli@latest submit --platform
+android`, once a Google service account key is stored with Expo
+([how](https://expo.fyi/creating-google-service-account)). That key is a
+password: it never goes into this repository, which is public.
 
 ### Arrival alerts at review
 

@@ -211,6 +211,7 @@ index.js         where the app starts (the car's hooks, then the app)
 app.json, app.config.js   name, icon, identifiers; the sign-in address from the shop id
 plugins/with-car.js, react-native.config.js, metro.config.js   the car screen's build settings
 docs/SETUP.md    Shopify admin, building and releasing
+store/google-play/   the Play Store listing: texts, pictures, form answers
 docs/CAR.md      Android Auto and CarPlay
 ```
 

@@ -88,6 +88,8 @@ export const config = {
   timeZone: env(process.env.EXPO_PUBLIC_SHOP_TIME_ZONE, 'America/New_York'),
   // Contact details, as on the website's Contact page.
   supportEmail: env(process.env.EXPO_PUBLIC_SUPPORT_EMAIL, 'hello@blismarket.com'),
+  /** For privacy requests, as in the shop's privacy policy and on /pages/delete-account. */
+  privacyEmail: env(process.env.EXPO_PUBLIC_PRIVACY_EMAIL, 'marketing@blisfoods.com'),
   supportPhone: env(process.env.EXPO_PUBLIC_SUPPORT_PHONE, '(954) 399-1131'),
   instagramUrl: env(process.env.EXPO_PUBLIC_INSTAGRAM_URL, 'https://www.instagram.com/blismarket/'),
 } as const;

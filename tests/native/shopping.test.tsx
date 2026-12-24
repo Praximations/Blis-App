@@ -121,10 +121,13 @@ it(`shows the other tabs and screens (${Platform.OS})`, async () => {
 
   await go('/account', 'navigate');
   await waitFor(() => expect(screen.getByText('Your account')).toBeTruthy(), wait);
+  // Signed in or not: whoever signed in on the website has an account to delete, too.
+  expect(screen.getByText('Delete my account')).toBeTruthy();
 
   await go('/favourites');
   await waitFor(() => expect(screen.getByText('Nothing saved yet')).toBeTruthy(), wait);
 
   await go('/delete-account');
   await waitFor(() => expect(screen.getByText('Email my request')).toBeTruthy(), wait);
+  expect(screen.getByText(/marketing@blisfoods\.com/)).toBeTruthy();
 }, 90000);

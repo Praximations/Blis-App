@@ -1,5 +1,6 @@
 // Asking for the account to be deleted. Shopify keeps customer accounts and
-// only the shop can erase one, so the app sends the request to the shop.
+// only the shop can erase one, so the app sends the request to the shop. The
+// website says the same on /pages/delete-account, the page Google Play links to.
 
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -19,7 +20,7 @@ export default function DeleteAccountScreen() {
   const request = () => {
     const subject = 'Please delete my Blis Farms account';
     const body = `Please delete my Blis Farms account and the personal details you hold about me.\n\nAccount email: ${email}\n`;
-    void openWeb(`mailto:${config.supportEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+    void openWeb(`mailto:${config.privacyEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
 
   return (
@@ -32,8 +33,8 @@ export default function DeleteAccountScreen() {
           </Text>
           <Text>
             Send us the request below and we will delete your Blis Farms account and the personal details we hold
-            about you. This can&apos;t be undone: your order history and saved details will no longer be available to
-            you.
+            about you. It takes about 10 days once we have confirmed the request is yours, and it can&apos;t be
+            undone: your order history and saved details will no longer be available to you.
           </Text>
           {email ? (
             <Text variant="lede">
@@ -42,8 +43,14 @@ export default function DeleteAccountScreen() {
           ) : null}
           <Button label="Email my request" icon="mail" wide onPress={request} testID="delete-account-request" />
           <Text variant="hint">
-            This opens an email to {config.supportEmail}. You can also call us on {config.supportPhone}.
+            This opens an email to {config.privacyEmail}. Send it from the address on your account. You can also
+            call us on {config.supportPhone}.
           </Text>
+          <Button
+            label="What is deleted, what we keep"
+            variant="ghost"
+            onPress={() => void openWeb('/pages/delete-account')}
+          />
           <Button label="Keep my account" variant="outline" wide onPress={() => router.back()} />
         </View>
       </ScrollView>

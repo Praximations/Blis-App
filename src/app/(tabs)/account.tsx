@@ -172,13 +172,14 @@ export default function AccountScreen() {
             <Row title="Privacy Policy" external onPress={() => void openWeb('/policies/privacy-policy')} />
             <Row title="Your Privacy Choices" external onPress={() => void openWeb('/pages/data-sharing-opt-out')} />
             <Row title="Terms of Service" external onPress={() => void openWeb('/pages/terms-of-service')} />
+            {/* For everyone: who signed in on the website has an account too, and both stores look for it. */}
+            <Row title="Delete my account" onPress={() => router.push('/delete-account')} />
           </View>
         </View>
 
         {auth.signedIn ? (
           <View style={styles.leave}>
             <Button label="Sign out" variant="outline" wide onPress={() => void auth.store.signOut()} />
-            <Button label="Delete my account" variant="ghost" size="sm" onPress={() => router.push('/delete-account')} style={styles.delete} />
           </View>
         ) : null}
 
@@ -286,5 +287,4 @@ const styles = StyleSheet.create({
   leave: { gap: 6 },
   // The rail runs to the screen's edges; its own padding puts the first card back in line.
   rail: { marginHorizontal: -gutter },
-  delete: { alignSelf: 'center' },
 });

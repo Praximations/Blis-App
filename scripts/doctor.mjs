@@ -133,6 +133,14 @@ if (reachable) {
   else ok("Home's photos", `All ${names.length} are there, one a day, the same as on the website.`);
 }
 
+// ─── The page both stores want for deleting an account ──────────────────────
+
+if (reachable) {
+  const page = await request(`${store}/pages/delete-account`);
+  if (page.ok) ok('Delete-account page', `${store}/pages/delete-account: the link Google Play asks for, and the app opens.`);
+  else warn('Delete-account page', `${store}/pages/delete-account doesn't answer (${page.status || 'no answer'}). Google Play needs it.`, 'Shopify admin > Online Store > Pages: publish "Delete your Blis Farms account" with the handle delete-account.');
+}
+
 // ─── 4. Signing in ──────────────────────────────────────────────────────────
 
 if (reachable) {
