@@ -295,6 +295,10 @@ in a build, with a real account:
 9. An order for delivery: no pickup card, and no question about location
    anywhere.
 
+The Android release build has run on a virtual phone (Android 11, 25 December
+2026): sign-in page, shop, product, basket, ZIP check, delivery day, and the
+hand-over to Shopify's checkout, without placing an order.
+
 What nobody has tried yet (see also the end of this page): none of 5 to 9
 has run on a real phone. On Android, one known limit: if the customer
 swipes the app away, some phones stop it entirely and no alert comes until
