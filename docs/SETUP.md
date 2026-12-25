@@ -88,8 +88,9 @@ can't check out; nutrition labels are missing too.
 1. Add the **Headless** sales channel (free, made by Shopify):
    [apps.shopify.com/headless](https://apps.shopify.com/headless).
 2. Open Headless → **Create storefront** → name it "Blis Farms app".
-3. **Storefront API** → copy the **public access token**. (Never the private
-   one: that must not go in an app.)
+3. Under **Manage API access**, beside **Storefront API**, click **Manage**
+   and copy the **public access token**. (Never the private one: that must
+   not go in an app.)
 4. Make the products visible to it: **Products** → tick the box that selects
    all → **Include in sales channels** → tick the Headless storefront.
    Two products that customers never see in the shop must be among them,
@@ -108,12 +109,13 @@ Press Enter there and it checks again.
 
 The shop uses Shopify's new customer accounts (a one-time code by email).
 
-1. In the same Headless storefront open **Customer Account API**.
-2. In its application setup choose a **Public** client (the mobile kind, if
-   it asks which).
-3. **Callback URI** and **Logout URI**: the address `npm run setup` prints,
-   `shop.95581405551.app://callback`.
-4. Copy the **Client ID** and paste it when asked.
+1. In the same Headless storefront, under **Manage API access**, beside
+   **Customer Account API**, click **Manage**.
+2. Client type: **Public**, then **Mobile**.
+3. **Callback URI**: the address `npm run setup` prints,
+   `shop.95581405551.app://callback`. A logout address isn't needed for a
+   mobile client.
+4. Under Credentials copy the **Client ID** and paste it when asked.
 
 **What changes with it.** The app opens on the sign-in page either way.
 Without a client id the page's button opens the website's sign-in, the app
@@ -227,6 +229,26 @@ ends with a link and QR code to install from. For iPhones the first run asks
 you to sign in with your Apple Developer account and register the test
 phones.
 
+**Android without Expo's servers.** On a computer with the Android SDK and
+Java 17, `scripts/build-android.sh 2` makes both files at once (2 being the
+version code; Google Play wants a higher one for every upload):
+
+- `dist/android/….apk` to install straight on a phone,
+- `dist/android/….aab` to upload to Google Play.
+
+It signs them with the upload key, `blis-upload-key.jks`, made on 25
+December 2026 and handed to the owner with its password. The key is not in
+this repository, which is public, and must never be. Once a version signed
+with it has gone to Google Play, every later one needs the same key: when
+Expo's servers build it, give them this key
+(`npx eas-cli@latest credentials --platform android`) rather than letting
+them make a new one. A lost key can be replaced in Play Console (App
+integrity → App signing → Request upload key reset).
+
+An app installed from the `.apk` and the one from Google Play are signed
+differently (Google signs its own), so remove the first before installing
+the second.
+
 If the built app behaves as if it has no token (no "Local delivery only"
 on fresh products), the build didn't read `.env`. Set the values on Expo's
 side instead and build again:
@@ -331,7 +353,7 @@ Three things reviewers ask of a shop app:
    once). An *organization* account needs a D-U-N-S number (free, up to 30
    days). A *personal* account is quicker to open, but has to run a closed
    test with at least 12 testers for 14 days in a row before it may publish.
-2. **Set two lines in `.env`** before building the first version:
+2. **Two lines in `.env`** (already set) go with the first version:
    `EXPO_PUBLIC_SIGN_IN_FIRST=optional` (the reviewer can look around
    without an emailed code) and `EXPO_PUBLIC_ARRIVAL_ALERTS=ios` (no location
    on Android, so none of Google's location forms; next section).
@@ -340,6 +362,8 @@ Three things reviewers ask of a shop app:
    ```bash
    npx eas-cli@latest build --profile production --platform android
    ```
+
+   (or `scripts/build-android.sh`, part 3)
 
 4. **Create the app** in Play Console, upload the `.aab` under Testing →
    Internal testing, and install it from there once on a real phone.

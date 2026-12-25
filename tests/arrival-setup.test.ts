@@ -12,6 +12,9 @@ const { ANDROID_LOCATION_PERMISSIONS, LOCATION_QUESTIONS, arrivalFrom } = requir
 const packageJson = require('../package.json') as { expo?: { autolinking?: { android?: { exclude?: string[] } } }; main: string };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+// Never needed, whatever the settings: Expo's template asks for them.
+const UNUSED = ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'];
+
 type Plugin = string | [string, Record<string, unknown>];
 type AppConfig = (input: { config: { plugins: Plugin[]; android?: object } }) => { plugins: Plugin[]; android: { blockedPermissions: string[] } };
 
@@ -63,14 +66,14 @@ describe('what the build asks of the phone', () => {
       isIosBackgroundLocationEnabled: false,
       isAndroidForegroundServiceEnabled: false,
     });
-    expect(config.android.blockedPermissions).toEqual([]);
+    expect(config.android.blockedPermissions).toEqual(UNUSED);
   });
 
   it('off on Android: built without any location permission, so there is nothing for Google to review', () => {
     for (const setting of ['off', 'ios']) {
       const config = appConfig(setting);
       expect(options(config, 'expo-location')).toMatchObject({ isAndroidBackgroundLocationEnabled: false });
-      expect(config.android.blockedPermissions).toEqual(ANDROID_LOCATION_PERMISSIONS);
+      expect(config.android.blockedPermissions).toEqual([...UNUSED, ...ANDROID_LOCATION_PERMISSIONS]);
     }
     expect(ANDROID_LOCATION_PERMISSIONS).toContain('android.permission.ACCESS_BACKGROUND_LOCATION');
   });

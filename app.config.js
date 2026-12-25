@@ -19,6 +19,15 @@ const { carSettings } = require('./scripts/lib/car.cjs');
 
 const DEFAULT_SHOP_ID = '95581405551';
 
+// Expo's template asks for these on Android; the app uses none of them. The
+// first ("display over other apps") is for React Native's error screen while
+// developing, and a debug build adds it back by itself.
+const UNUSED_ANDROID_PERMISSIONS = [
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.READ_EXTERNAL_STORAGE',
+  'android.permission.WRITE_EXTERNAL_STORAGE',
+];
+
 module.exports = ({ config }) => {
   const shopId = (process.env.EXPO_PUBLIC_SHOPIFY_SHOP_ID || DEFAULT_SHOP_ID).trim();
   const arrival = arrivalSettings();
@@ -63,7 +72,11 @@ module.exports = ({ config }) => {
     scheme: ['blisfarms', `shop.${shopId}.app`],
     android: {
       ...config.android,
-      blockedPermissions: [...(config.android?.blockedPermissions ?? []), ...(arrival.android ? [] : ANDROID_LOCATION_PERMISSIONS)],
+      blockedPermissions: [
+        ...(config.android?.blockedPermissions ?? []),
+        ...UNUSED_ANDROID_PERMISSIONS,
+        ...(arrival.android ? [] : ANDROID_LOCATION_PERMISSIONS),
+      ],
     },
     plugins,
   };

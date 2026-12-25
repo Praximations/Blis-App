@@ -79,7 +79,7 @@ say('  It is how the app knows which products are "Local delivery only".');
 say('  In the Shopify admin:');
 say('   1. Add the Headless sales channel (free, by Shopify): https://apps.shopify.com/headless');
 say('   2. Open it > Create storefront > name it "Blis Farms app".');
-say('   3. Storefront API > copy the PUBLIC access token (never the private one).');
+say('   3. Manage API access > Storefront API > Manage > copy the PUBLIC access token (never the private one).');
 say('   4. Products > select all > Include in sales channels > tick that storefront.\n');
 if (settings.token) say(`  A token is already saved (${tail(settings.token)}). Enter keeps it.\n`);
 
@@ -115,10 +115,11 @@ for (;;) {
 
 say('Step 2 of 2: signing in (customers see their orders in the app)\n');
 say('  In the same Headless storefront:');
-say('   1. Customer Account API > application setup > a Public client (mobile).');
-say(`   2. Callback URI:  shop.${shopId}.app://callback`);
-say(`   3. Logout URI:    shop.${shopId}.app://callback`);
-say('   4. Copy the Client ID.\n');
+say('   1. Under Manage API access, beside Customer Account API, click Manage.');
+say('   2. Client type: Public, then Mobile.');
+say(`   3. Callback URI:  shop.${shopId}.app://callback`);
+say('      (A logout address is not needed for a mobile client.)');
+say('   4. Credentials > copy the Client ID.\n');
 if (settings.clientId) say(`  A client id is already saved (${tail(settings.clientId)}). Enter keeps it.\n`);
 
 for (;;) {
