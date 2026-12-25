@@ -96,7 +96,7 @@ One setting, `EXPO_PUBLIC_SIGN_IN_FIRST` in `.env`, decides how firm that is:
 |---|---|
 | `required` | Nobody gets in without signing in or creating an account. |
 | `optional` | The page still comes first, with a "Look around first" button. Account leads back to it; signing out leaves you in the shop. |
-| `off` | The app opens on Home; "Sign in or create account" waits under Account. |
+| `off` | The app opens on Home; "Sign in or join" waits under Account. |
 | *(empty)* | `required` on phones, `optional` on the web link (sign-in in a browser needs its own addresses in Shopify; see [docs/SETUP.md](docs/SETUP.md)). |
 
 Two things it never does: lock customers out of a build that can't sign them

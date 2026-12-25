@@ -22,7 +22,7 @@ import { useAuth } from '@/state/auth';
 import { useCart } from '@/state/cart';
 import { useDelivery } from '@/state/delivery';
 import { usePickups } from '@/state/pickups';
-import { colors, fonts, gutter, maxWidth, radius } from '@/theme/tokens';
+import { colors, fonts, gutter, maxWidth, radius, serifLine } from '@/theme/tokens';
 
 export default function BasketScreen() {
   const insets = useSafeAreaInsets();
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   extraRow: { flexDirection: 'row', justifyContent: 'space-between' },
   extra: { fontFamily: fonts.text, fontSize: 14.5, lineHeight: 20, color: colors.ink600, fontVariant: ['tabular-nums'] },
   totalLabel: { fontFamily: fonts.label, fontSize: 15, color: colors.ink900 },
-  total: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 30, color: colors.price, fontVariant: ['tabular-nums'] },
+  total: { fontFamily: fonts.serif, fontSize: 26, lineHeight: serifLine(26, 30), color: colors.price, fontVariant: ['tabular-nums'] },
   checkout: { marginTop: 8, minHeight: 54 },
   secure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2 },
 });

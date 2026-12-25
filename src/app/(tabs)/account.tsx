@@ -127,7 +127,7 @@ export default function AccountScreen() {
               Sign in with your email address to see your orders and deliveries and to order your favourites again. We
               send you a one-time code, no password needed.
             </Text>
-            <Button label="Sign in or create account" onPress={() => router.push('/welcome')} loading={!auth.ready} wide testID="sign-in" />
+            <Button label="Sign in or join" onPress={() => router.push('/welcome')} loading={!auth.ready} wide testID="sign-in" />
             {auth.way === 'website' ? (
               // Signed in on the website: that is where the orders are, too.
               <Button label="My orders on blisfarms.com" icon="external-link" size="sm" variant="ghost" onPress={() => void openWeb('/account')} style={styles.orders} />

@@ -5,6 +5,7 @@ import { GoogleSans_600SemiBold } from '@expo-google-fonts/google-sans/600SemiBo
 import { GoogleSans_700Bold } from '@expo-google-fonts/google-sans/700Bold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import { DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -73,6 +74,8 @@ export default function RootLayout() {
                   <ThemeProvider value={theme}>
                     <Screens fontsReady={fontsReady} />
                     <StatusBar style="dark" />
+                    {/* Android's own back and home buttons: dark, on the app's light pages. */}
+                    <NavigationBar style="dark" />
                   </ThemeProvider>
                 </ArrivalProvider>
               </PickupsProvider>

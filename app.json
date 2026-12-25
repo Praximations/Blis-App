@@ -37,6 +37,12 @@
           "imageWidth": 170
         }
       ],
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark"
+        }
+      ],
       "expo-secure-store",
       "expo-web-browser"
     ],

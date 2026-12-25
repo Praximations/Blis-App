@@ -21,7 +21,7 @@ import { getSections, type Section } from '@/shopify/sections';
 import { imageUrl } from '@/shopify/storefront';
 import { useShelf } from '@/state/shelf';
 import { HOME_TABLES, homeTable, logoHorizontal, sectionPhoto } from '@/theme/photos';
-import { colors, fonts, gutter, maxWidth, radius, toneFor } from '@/theme/tokens';
+import { colors, fonts, gutter, maxWidth, radius, serifLine, toneFor } from '@/theme/tokens';
 
 /** The photo the website's homepage shows today (heroDayState in its blis-theme.js). */
 function heroPhoto(): string {
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: radius.md,
     overflow: 'hidden',
   },
-  tileName: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 20, color: colors.ink900, textAlign: 'center' },
+  tileName: { fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLine(17, 20), color: colors.ink900, textAlign: 'center' },
   soon: { paddingHorizontal: gutter, marginTop: 14 },
   story: { marginHorizontal: gutter, borderRadius: radius.xl, padding: 22, gap: 10 },
   storyActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 6 },

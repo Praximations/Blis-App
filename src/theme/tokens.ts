@@ -85,17 +85,24 @@ export const shadow = {
   }) as ViewStyle,
 };
 
+/**
+ * The line height for a serif text. EB Garamond's tails (g, y, Q) hang low,
+ * and Android cuts off whatever doesn't fit in the line; iPhone and browsers
+ * draw past it. So Android gets the height the letters need.
+ */
+export const serifLine = (size: number, line: number) => (Platform.OS === 'android' ? Math.max(line, Math.ceil(size * 1.29)) : line);
+
 /** Text styles by role. */
 export const type = {
   /** Screen titles: "Your basket", a section's name. */
-  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, letterSpacing: -0.3, color: colors.ink900 },
+  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: serifLine(34, 38), letterSpacing: -0.3, color: colors.ink900 },
   /** The home hero. */
-  display: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 46, letterSpacing: -0.5, color: colors.ink900 },
+  display: { fontFamily: fonts.serif, fontSize: 44, lineHeight: serifLine(44, 46), letterSpacing: -0.5, color: colors.ink900 },
   /** Titles inside a screen. */
-  heading: { fontFamily: fonts.serif, fontSize: 27, lineHeight: 30, letterSpacing: -0.2, color: colors.ink900 },
-  subheading: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 26, color: colors.ink900 },
-  cardTitle: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 21, color: colors.ink900 },
-  price: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 21, color: colors.price },
+  heading: { fontFamily: fonts.serif, fontSize: 27, lineHeight: serifLine(27, 30), letterSpacing: -0.2, color: colors.ink900 },
+  subheading: { fontFamily: fonts.serif, fontSize: 21, lineHeight: serifLine(21, 26), color: colors.ink900 },
+  cardTitle: { fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLine(17, 21), color: colors.ink900 },
+  price: { fontFamily: fonts.serif, fontSize: 17, lineHeight: serifLine(17, 21), color: colors.price },
   body: { fontFamily: fonts.text, fontSize: 16, lineHeight: 25, color: colors.textWarm },
   bodySmall: { fontFamily: fonts.text, fontSize: 13.5, lineHeight: 20, color: colors.textWarm },
   /** Intros under a title. */

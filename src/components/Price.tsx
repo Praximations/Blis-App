@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { formatMoney, isMore, sameAmount } from '@/lib/money';
 import type { Money } from '@/shopify/types';
-import { colors, fonts } from '@/theme/tokens';
+import { colors, fonts, serifLine } from '@/theme/tokens';
 
 import { Text } from './Text';
 
@@ -37,7 +37,7 @@ export function Price({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   from: { fontFamily: fonts.text, fontSize: 11, color: colors.textWarm },
-  page: { fontSize: 30, lineHeight: 34 },
+  page: { fontSize: 30, lineHeight: serifLine(30, 34) },
   was: { fontFamily: fonts.text, fontSize: 12.5, color: colors.ink600, textDecorationLine: 'line-through' },
   wasPage: { fontSize: 17 },
 });

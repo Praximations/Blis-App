@@ -28,6 +28,8 @@ store and release setup is in [docs/SETUP.md](docs/SETUP.md).
 - **Nothing secret in the app.** Every `EXPO_PUBLIC_*` value ships to
   phones. The Storefront token is Shopify's public one.
 - A child of `<Link asChild>` takes one style object, not an array.
+- A serif text gets its line height from `serifLine()` (`src/theme/tokens.ts`):
+  Android cuts the tails of g and y off in a tighter line.
 - A control with an icon and words gets an `accessibilityLabel` (otherwise
   a screen reader reads the icon's glyph).
 - Shopify's cart warnings are handled in one place, `CartStore.settle`

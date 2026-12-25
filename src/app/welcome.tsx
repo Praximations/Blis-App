@@ -37,7 +37,7 @@ import { useAuth } from '@/state/auth';
 import { useCartStore } from '@/state/cart';
 import { skipFor, useGate } from '@/state/gate';
 import { logoHorizontal, signInSun, signInWave, signInWindow } from '@/theme/photos';
-import { colors, fonts, radius, shadow } from '@/theme/tokens';
+import { colors, fonts, radius, serifLine, shadow } from '@/theme/tokens';
 
 /** From this height the foot has room for the window on the sea; below it, the small sun. */
 const WINDOW_ROOM = 270;
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
     color: colors.gold700,
     marginBottom: 8,
   },
-  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, letterSpacing: -0.34, color: colors.ink900 },
+  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: serifLine(34, 38), letterSpacing: -0.34, color: colors.ink900 },
   lead: { fontFamily: fonts.text, fontSize: 15.5, lineHeight: 23, color: colors.textSoft, marginTop: 10 },
   form: { marginTop: 20, gap: 14 },
   field: { gap: 7 },
@@ -378,6 +378,9 @@ const styles = StyleSheet.create({
   input: {
     height: 50,
     paddingHorizontal: 16,
+    // Android puts the words at the top of the box otherwise.
+    paddingVertical: 0,
+    textAlignVertical: 'center',
     borderWidth: 1,
     borderColor: colors.fieldLine,
     borderRadius: radius.md,

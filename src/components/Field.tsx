@@ -56,6 +56,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     paddingVertical: 0,
+    textAlignVertical: 'center',
     fontFamily: fonts.text,
     fontSize: 16,
     color: colors.ink900,
